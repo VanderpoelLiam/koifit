@@ -2,9 +2,10 @@
 Routes for the home and day selection pages.
 """
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
+from koifit.models import SaveExerciseResponse, SaveOrderRequest
 from koifit.templates import templates
 
 router = APIRouter()
@@ -87,3 +88,22 @@ async def days_page(request: Request):
             next_day_id=await get_next_day_id(db),
         )
     )
+
+
+@router.post("/days/{day_id}/order", response_model=SaveExerciseResponse)
+async def save_order(day_id: int, data: SaveOrderRequest, request: Request):
+    """Reorder a day's exercises for good, including any workout in progress."""
+    db = request.app.state.db
+    cursor = await db.execute("SELECT id FROM slot WHERE day_id = ?", (day_id,))
+    if sorted(data.slot_ids) != sorted(s["id"] for s in await cursor.fetchall()):
+        raise HTTPException(status_code=400, detail="Order must list every exercise")
+
+    # Ordinals are unique per day, so clear the way before setting the new ones
+    await db.execute("UPDATE slot SET ordinal = -ordinal WHERE day_id = ?", (day_id,))
+    await db.executemany(
+        "UPDATE slot SET ordinal = ? WHERE id = ?",
+        list(enumerate(data.slot_ids, 1)),
+    )
+    await db.commit()
+
+    return SaveExerciseResponse(status="ok")

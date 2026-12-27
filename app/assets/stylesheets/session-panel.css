@@ -4,4 +4,52 @@
     max-width: 680px;
     margin-inline: auto;
   }
+
+  .session-exercises[hidden],
+  .reorder-list[hidden] {
+    display: none;
+  }
+
+  .reorder-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    padding: var(--space-sm);
+    max-width: 680px;
+    margin-inline: auto;
+    list-style: none;
+  }
+
+  .reorder-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .reorder-row small {
+    display: block;
+    font-size: var(--text-sm);
+    color: var(--color-ink-muted);
+  }
+
+  .reorder-row--dragging {
+    border-color: var(--color-accent);
+    background-color: var(--color-bg-subtle);
+  }
+
+  .reorder-row__handle {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    font-size: var(--text-xl);
+    color: var(--color-ink-muted);
+    background: none;
+    border: none;
+    cursor: grab;
+    /* Lets a finger drag the row instead of scrolling the page */
+    touch-action: none;
+  }
 }

@@ -2,6 +2,7 @@
  * Session management and auto-save coordination
  */
 import { AutoSave } from "./auto-save.js";
+import { Reorder } from "./reorder.js";
 
 class RestTimer {
   static STORAGE_KEY = "koifit_rest_timer";
@@ -334,6 +335,8 @@ class SessionManager {
     this.setupSwapSelects();
 
     this.setupDescriptions();
+
+    new Reorder();
   }
 
   setupDescriptions() {

@@ -29,6 +29,12 @@ class SaveDescriptionRequest(BaseModel):
     notes: str
 
 
+class SaveOrderRequest(BaseModel):
+    """Request body for reordering a day's exercises."""
+
+    slot_ids: list[int]
+
+
 class SaveExerciseResponse(BaseModel):
     """Response for save exercise endpoint."""
 

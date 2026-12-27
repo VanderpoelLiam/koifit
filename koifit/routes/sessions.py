@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from koifit.templates import templates, title_qualifier
+from koifit.templates import TITLE_QUALIFIER, templates, title_qualifier
 from koifit.models import (
     FinishSessionResponse,
     SaveExerciseRequest,
@@ -195,6 +195,7 @@ async def session_page(session_id, request: Request):
                 "is_swapped": exercise_id != slot["preferred_exercise_id"],
                 "swap_options": swap_options,
                 "title_qualifier": qualifier,
+                "lift": TITLE_QUALIFIER.sub("", slot["title"]) if qualifier else None,
                 "working_sets": working_sets,
                 "sets_changed": working_sets != slot["working_sets_count"],
                 "effort_tag": se_data["effort_tag"] if se_data else None,
