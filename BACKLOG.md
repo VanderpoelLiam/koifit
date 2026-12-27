@@ -6,8 +6,6 @@ Add comments under any item. Delete what you don't want.
 
 - [ ] **1. Fix the rest timer.** The beep never plays because its audio is never set up. The background timer never starts because the service worker only covers `/assets/`. Reliable iPhone alerts probably also need push notifications from the server.
   - Liam: I think this is hard, I want to do easy fixes first.
-- [ ] **5. Back up workout data.** No backup found in nix-config.
-- [ ] **10. Record machine and settings per slot.**
 - [ ] **11. Warmups at the start of upper and lower days.** McGill big 3 twice a week with timers, leg day warmup, calf stretch.
 
 ## Program changes
@@ -53,3 +51,4 @@ Changes to `seed.sql` don't reach an existing database, so these need 8 and 9 or
 - [x] **7. Combine heavy and back-off sets in history**, including notes
 - [x] **8. Edit exercise descriptions during a workout**
 - [x] **9. Reorder exercises permanently during a workout**, order only
+- [x] **10. Record machine and settings**, in the description (8)
