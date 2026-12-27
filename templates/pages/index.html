@@ -1,13 +1,13 @@
 {% extends "layouts/application.html" %}
 {% from "components/cancel_icon.html" import cancel_icon %}
 
-{% block title %}Koifit - Home{% endblock %}
+{% block title %}KoiFit - Home{% endblock %}
 
 {% block content %}
 <main class="app-main">
     <header class="page-header page-header--hero">
-        <a href="/" class="page-header__logo" aria-label="Koifit Home">
-            <img src="/assets/images/logo-icon.svg" alt="Koifit" width="40" height="40">
+        <a href="/" class="page-header__logo" aria-label="KoiFit Home">
+            <img src="/assets/images/logo-icon.svg" alt="KoiFit" width="40" height="40">
         </a>
         <div class="page-header__title-wrapper">
             <h1 class="page-header__title page-header__title--hero">{% if has_unfinished_session %}Resume Workout{% else %}Start Workout{% endif %}</h1>

@@ -1,6 +1,6 @@
 {
-  "name": "Koifit",
-  "short_name": "Koifit",
+  "name": "KoiFit",
+  "short_name": "KoiFit",
   "description": "Self-hosted workout tracker",
   "start_url": "/",
   "display": "standalone",

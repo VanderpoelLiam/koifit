@@ -2,10 +2,6 @@
 
 Add comments under any item. Delete what you don't want.
 
-## Easy fixes, do first
-
-- [ ] **12. Rename Koifit to KoiFit.**
-
 ## Bigger, later
 
 - [ ] **1. Fix the rest timer.** The beep never plays because its audio is never set up. The background timer never starts because the service worker only covers `/assets/`. Reliable iPhone alerts probably also need push notifications from the server.
@@ -56,3 +52,4 @@ Changes to `seed.sql` don't reach an existing database, so these need 8 and 9 or
 - [x] **4. Added sets copy weight and reps from the set above**
 - [x] **20. Keep a tick made right after typing**
 - [x] **6. Show when to increase or decrease weight**
+- [x] **12. Rename Koifit to KoiFit**

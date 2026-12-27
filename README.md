@@ -1,4 +1,4 @@
-# Koifit - Workout Tracker MVP
+# KoiFit - Workout Tracker MVP
 
 Self-hosted workout tracking application built with FastAPI and SQLite.
 
@@ -46,7 +46,7 @@ The application will be available at `http://localhost:8000`. A persistent volum
 
 ## Docker Compose Setup
 
-To run Koifit on your own server using Docker Compose:
+To run KoiFit on your own server using Docker Compose:
 
 1. **Clone the repository** to your server:
 
@@ -97,15 +97,15 @@ To run Koifit on your own server using Docker Compose:
 
 ## PWA & iOS Timer Notifications
 
-Koifit works as a Progressive Web App (PWA) with background timer notifications on iOS.
+KoiFit works as a Progressive Web App (PWA) with background timer notifications on iOS.
 
 ### Installation (iOS)
 
-1. Open Koifit in your browser
+1. Open KoiFit in your browser
 2. Tap the **Share** button
 3. Scroll down and tap **"Add to Home Screen"**
 4. Tap **"Add"**
-5. Open Koifit from your home screen
+5. Open KoiFit from your home screen
 6. **Allow notifications** when prompted
 
 Once installed, rest timer notifications will work even when you switch to other apps.

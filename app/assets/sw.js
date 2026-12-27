@@ -1,4 +1,4 @@
-// Koifit Service Worker
+// KoiFit Service Worker
 const CACHE_NAME = "koifit-v1";
 
 // Timer state

@@ -1,3 +1,3 @@
 """
-Koifit application package.
+KoiFit application package.
 """

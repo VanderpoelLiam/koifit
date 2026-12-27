@@ -1,4 +1,4 @@
--- Koifit Workout Tracker Seed Data
+-- KoiFit Workout Tracker Seed Data
 
 -- Exercises
 INSERT INTO exercise (name, min_increment, muscle_group, notes) VALUES

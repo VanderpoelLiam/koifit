@@ -1,5 +1,5 @@
 """
-Koifit Workout Tracker - FastAPI Application
+KoiFit Workout Tracker - FastAPI Application
 """
 
 from contextlib import asynccontextmanager
@@ -30,7 +30,7 @@ def create_app(db_path=None):
         await app.state.db.close()
 
     app = FastAPI(
-        title="Koifit Workout Tracker",
+        title="KoiFit Workout Tracker",
         description="Self-hosted workout tracking application",
         lifespan=lifespan,
     )

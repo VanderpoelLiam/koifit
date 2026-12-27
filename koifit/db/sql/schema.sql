@@ -1,4 +1,4 @@
--- Koifit Workout Tracker Database Schema
+-- KoiFit Workout Tracker Database Schema
 
 -- Exercise table
 CREATE TABLE IF NOT EXISTS exercise (

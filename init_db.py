@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Initialize the Koifit database with schema and seed data.
+Initialize the KoiFit database with schema and seed data.
 """
 
 import asyncio
