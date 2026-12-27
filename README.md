@@ -1,6 +1,6 @@
 # KoiFit
 
-Self-hosted workout tracker for the phone, built with FastAPI and SQLite.
+Self-hosted workout tracker.
 
 ## Development
 
@@ -11,8 +11,6 @@ just install   # Install dependencies
 just serve     # Run the app with reload on http://localhost:8000
 just check     # Format and lint
 ```
-
-The database is created and seeded from `koifit/db/sql` on first start, at `db.sqlite` or at `DB_PATH` if it is set. Later changes to `seed.sql` don't reach an existing database.
 
 ## Deployment
 
