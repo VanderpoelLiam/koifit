@@ -23,6 +23,12 @@ class SaveExerciseRequest(BaseModel):
     sets: list[SetEntryInput] | None = None
 
 
+class SaveDescriptionRequest(BaseModel):
+    """Request body for saving an exercise's description."""
+
+    notes: str
+
+
 class SaveExerciseResponse(BaseModel):
     """Response for save exercise endpoint."""
 

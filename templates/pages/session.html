@@ -46,11 +46,7 @@
                 </div>
             </div>
 
-            {% if se.exercise_notes %}
-            <div class="exercise-card__notes">
-                {{ se.exercise_notes }}
-            </div>
-            {% endif %}
+            <div class="exercise-card__notes" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Exercise description" data-exercise-id="{{ se.exercise_id }}" data-placeholder="Add a description...">{{ se.exercise_notes or "" }}</div>
 
             {% if se.slot.warmup_sets != "0" %}
             <div class="exercise-card__warmup">

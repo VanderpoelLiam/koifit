@@ -332,6 +332,61 @@ class SessionManager {
 
     // Setup per-session exercise swap
     this.setupSwapSelects();
+
+    this.setupDescriptions();
+  }
+
+  setupDescriptions() {
+    const descriptions = [
+      ...document.querySelectorAll(".exercise-card__notes"),
+    ];
+
+    const saved = {};
+    this.saveDescriptions = [];
+
+    descriptions.forEach((el) => {
+      const exerciseId = el.dataset.exerciseId;
+      saved[exerciseId] = el.innerText.trim();
+      let timer;
+
+      const save = async () => {
+        clearTimeout(timer);
+        const notes = el.innerText.trim();
+        const previous = saved[exerciseId];
+        if (notes === previous) return;
+        saved[exerciseId] = notes;
+        try {
+          const response = await fetch(`/exercises/${exerciseId}/notes`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ notes }),
+            keepalive: true,
+          });
+          if (!response.ok) throw new Error(response.statusText);
+        } catch (error) {
+          saved[exerciseId] = previous;
+          console.error("Saving description failed:", error);
+        }
+      };
+
+      el.addEventListener("input", () => {
+        // Browsers leave a line break behind, which would hide the placeholder
+        if (!el.innerText.trim()) el.textContent = "";
+
+        // Heavy and back off cards share one description
+        descriptions.forEach((other) => {
+          if (other !== el && other.dataset.exerciseId === exerciseId) {
+            other.textContent = el.innerText.trim();
+          }
+        });
+
+        clearTimeout(timer);
+        timer = setTimeout(save, 1000);
+      });
+      el.addEventListener("blur", save);
+      this.saveDescriptions.push(save);
+      window.addEventListener("pagehide", save);
+    });
   }
 
   setupSwapSelects() {
@@ -355,6 +410,7 @@ class SessionManager {
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         try {
+          await Promise.all(this.saveDescriptions.map((save) => save()));
           await autoSave.saveImmediate(this.collectExerciseData(card, false));
         } catch (error) {
           console.error("Save before set change failed:", error);

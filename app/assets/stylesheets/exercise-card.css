@@ -43,6 +43,19 @@
     font-size: var(--text-sm);
     color: var(--color-ink-muted);
     line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .exercise-card__notes:focus {
+    outline: none;
+    border-left-color: var(--color-accent);
+    color: var(--color-ink);
+  }
+
+  .exercise-card__notes:empty::before {
+    content: attr(data-placeholder);
+    opacity: 0.6;
   }
 
   /* The title doubles as the swap picker: tap the name, choose another. */

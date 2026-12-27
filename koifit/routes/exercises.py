@@ -7,6 +7,7 @@ import json
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import HTMLResponse
 
+from koifit.models import SaveDescriptionRequest, SaveExerciseResponse
 from koifit.templates import TITLE_QUALIFIER, templates, title_qualifier
 
 router = APIRouter()
@@ -119,3 +120,20 @@ async def slot_history(slot_id: int, request: Request, exercise_id: int | None =
             history_json=json.dumps(history),
         )
     )
+
+
+@router.post("/exercises/{exercise_id}/notes", response_model=SaveExerciseResponse)
+async def save_description(
+    exercise_id: int, data: SaveDescriptionRequest, request: Request
+):
+    """Save an exercise's description, shared by every day that uses it."""
+    db = request.app.state.db
+    cursor = await db.execute(
+        "UPDATE exercise SET notes = ? WHERE id = ?",
+        (data.notes.strip() or None, exercise_id),
+    )
+    await db.commit()
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Exercise not found")
+
+    return SaveExerciseResponse(status="ok")
