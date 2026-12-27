@@ -1,136 +1,109 @@
 /**
- * Auto-save functionality with debouncing
+ * Saves changes to one URL, keeping them on the phone until the server has them
  */
 
+const PREFIX = "koifit_unsaved:";
+const RETRY_MS = 5000;
+const TIMEOUT_MS = 8000;
+
 export class AutoSave {
-  constructor(sessionId, sessionExerciseId) {
-    this.sessionId = sessionId;
-    this.sessionExerciseId = sessionExerciseId;
-    this.debounceTimers = new Map();
-    this.saving = false;
-    this.pendingData = null;
+  static all = [];
+
+  constructor(url) {
+    this.url = url;
+    this.unsaved = JSON.parse(localStorage.getItem(PREFIX + url));
+    this.failed = false;
+    AutoSave.all.push(this);
   }
 
   /**
-   * Debounced save function
+   * Save after a delay, so typing doesn't send every key
    */
-  debounce(key, fn, delay) {
-    if (this.debounceTimers.has(key)) {
-      clearTimeout(this.debounceTimers.get(key));
-    }
-    const timer = setTimeout(() => {
-      fn();
-      this.debounceTimers.delete(key);
-    }, delay);
-    this.debounceTimers.set(key, timer);
+  change(data, delay = 0) {
+    this.unsaved = { ...this.unsaved, ...data };
+    localStorage.setItem(PREFIX + this.url, JSON.stringify(this.unsaved));
+    this.saveIn(delay);
+  }
+
+  saveIn(delay) {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.save(), delay);
   }
 
   /**
-   * Merge two data objects, with the second taking precedence for overlapping fields
+   * Resolves to whether everything is saved
    */
-  mergeData(existing, incoming) {
-    const merged = { ...existing };
+  save() {
+    clearTimeout(this.timer);
+    this.saving ??= this.sendUnsaved().finally(() => (this.saving = null));
+    return this.saving;
+  }
 
-    // Merge sets - combine arrays and update/insert by set_number
-    if (incoming.sets && incoming.sets.length > 0) {
-      if (!merged.sets) {
-        merged.sets = [];
+  async sendUnsaved() {
+    while (this.unsaved) {
+      const data = this.unsaved;
+      try {
+        const response = await this.send(data);
+        if (!response.ok) throw new Error(response.statusText);
+      } catch (error) {
+        console.error("Saving failed:", error);
+        this.setFailed(true);
+        this.saveIn(RETRY_MS);
+        return false;
       }
-      // Create a map of existing sets by set_number
-      const setsMap = new Map(merged.sets.map(s => [s.set_number, s]));
-      // Update or add incoming sets
-      incoming.sets.forEach(incomingSet => {
-        setsMap.set(incomingSet.set_number, incomingSet);
-      });
-      merged.sets = Array.from(setsMap.values());
-    }
-
-    // Merge other fields - incoming takes precedence if present
-    if (incoming.notes !== undefined) {
-      merged.notes = incoming.notes;
-    }
-    if (incoming.effort_tag !== undefined) {
-      merged.effort_tag = incoming.effort_tag;
-    }
-    if (incoming.dropset_done !== undefined) {
-      merged.dropset_done = incoming.dropset_done;
-    }
-
-    return merged;
-  }
-
-  /**
-   * Save exercise data to server
-   * If a save is in progress, queues the data to be merged and saved after
-   */
-  async save(data) {
-    // If a save is in progress, merge with pending data and return
-    // The current save will process pending data when it completes
-    if (this.saving) {
-      if (this.pendingData) {
-        this.pendingData = this.mergeData(this.pendingData, data);
-      } else {
-        this.pendingData = data;
+      // Anything changed while sending goes round again
+      if (this.unsaved === data) {
+        this.unsaved = null;
+        localStorage.removeItem(PREFIX + this.url);
       }
-      // Don't wait - let the current save handle it
-      return;
     }
+    this.setFailed(false);
+    return true;
+  }
 
-    // Start save immediately
-    await this.performSave(data);
+  send(data) {
+    return fetch(this.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      keepalive: true,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  }
 
-    // After save completes, check for pending data
-    // Process it recursively (which will set saving flag again)
-    if (this.pendingData) {
-      const pending = this.pendingData;
-      this.pendingData = null;
-      return this.save(pending);
-    }
+  setFailed(failed) {
+    this.failed = failed;
+    document.getElementById("unsaved-message").hidden = !AutoSave.all.some(
+      (saver) => saver.failed,
+    );
+  }
+
+  static async saveAll() {
+    const saved = await Promise.all(AutoSave.all.map((saver) => saver.save()));
+    return saved.every(Boolean);
   }
 
   /**
-   * Perform the actual save operation
+   * Drop what is left of workouts that were discarded
    */
-  async performSave(data) {
-    this.saving = true;
-    try {
-      const response = await fetch(
-        `/sessions/${this.sessionId}/exercises/${this.sessionExerciseId}/save`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(data),
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(`Save failed: ${response.statusText}`);
-      }
-
-      const result = await response.json();
-      return result;
-    } catch (error) {
-      console.error("Auto-save error:", error);
-      // TODO: Show user-friendly error message
-      throw error;
-    } finally {
-      this.saving = false;
-    }
-  }
-
-  /**
-   * Save immediately (for checkboxes)
-   */
-  async saveImmediate(data) {
-    return this.save(data);
-  }
-
-  /**
-   * Save with debounce (for inputs), reading the values when the delay ends
-   */
-  saveDebounced(key, getData, delay) {
-    this.debounce(key, () => this.save(getData()), delay);
+  static forgetOtherSessions(sessionId) {
+    Object.keys(localStorage)
+      .filter(
+        (key) =>
+          key.startsWith(`${PREFIX}/sessions/`) &&
+          !key.startsWith(`${PREFIX}/sessions/${sessionId}/`),
+      )
+      .forEach((key) => localStorage.removeItem(key));
   }
 }
+
+window.addEventListener("online", () => AutoSave.saveAll());
+
+document.addEventListener("visibilitychange", () => AutoSave.saveAll());
+
+// A save already under way may hold older data, so send the latest regardless
+window.addEventListener("pagehide", () => {
+  AutoSave.all
+    .filter((saver) => saver.unsaved)
+    .forEach((saver) => saver.send(saver.unsaved).catch(() => {}));
+});

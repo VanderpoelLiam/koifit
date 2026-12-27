@@ -276,8 +276,8 @@ class RestTimer {
 class SessionManager {
   constructor() {
     this.sessionId = this.getSessionId();
-    this.autoSavers = new Map();
     this.restTimer = new RestTimer();
+    this.finalSaves = [];
     this.init();
   }
 
@@ -291,6 +291,8 @@ class SessionManager {
     if (!this.sessionId) {
       return;
     }
+
+    AutoSave.forgetOtherSessions(this.sessionId);
 
     // Initialize auto-savers for each exercise card
     const exerciseCards = document.querySelectorAll(".exercise-card");
@@ -312,6 +314,9 @@ class SessionManager {
     this.setupDescriptions();
 
     new Reorder();
+
+    // Send anything an earlier visit could not
+    AutoSave.saveAll();
   }
 
   setupDescriptions() {
@@ -319,51 +324,31 @@ class SessionManager {
       ...document.querySelectorAll(".exercise-card__notes"),
     ];
 
-    const saved = {};
-    this.saveDescriptions = [];
+    const savers = {};
 
     descriptions.forEach((el) => {
       const exerciseId = el.dataset.exerciseId;
-      saved[exerciseId] = el.innerText.trim();
-      let timer;
-
-      const save = async () => {
-        clearTimeout(timer);
-        const notes = el.innerText.trim();
-        const previous = saved[exerciseId];
-        if (notes === previous) return;
-        saved[exerciseId] = notes;
-        try {
-          const response = await fetch(`/exercises/${exerciseId}/notes`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ notes }),
-            keepalive: true,
-          });
-          if (!response.ok) throw new Error(response.statusText);
-        } catch (error) {
-          saved[exerciseId] = previous;
-          console.error("Saving description failed:", error);
-        }
-      };
+      const saver = (savers[exerciseId] ??= new AutoSave(
+        `/exercises/${exerciseId}/notes`,
+      ));
+      if (saver.unsaved) el.textContent = saver.unsaved.notes;
 
       el.addEventListener("input", () => {
+        const notes = el.innerText.trim();
+
         // Browsers leave a line break behind, which would hide the placeholder
-        if (!el.innerText.trim()) el.textContent = "";
+        if (!notes) el.textContent = "";
 
         // Heavy and back off cards share one description
         descriptions.forEach((other) => {
           if (other !== el && other.dataset.exerciseId === exerciseId) {
-            other.textContent = el.innerText.trim();
+            other.textContent = notes;
           }
         });
 
-        clearTimeout(timer);
-        timer = setTimeout(save, 1000);
+        saver.change({ notes }, 1000);
       });
-      el.addEventListener("blur", save);
-      this.saveDescriptions.push(save);
-      window.addEventListener("pagehide", save);
+      el.addEventListener("blur", () => saver.save());
     });
   }
 
@@ -373,27 +358,37 @@ class SessionManager {
     document
       .querySelectorAll(".exercise-card__title-select")
       .forEach((select) => {
-        select.addEventListener("change", () => {
-          select.form.submit();
+        const current = select.value;
+        select.addEventListener("change", async () => {
+          if (await this.savedBeforeReload()) {
+            select.form.submit();
+          } else {
+            select.value = current;
+          }
         });
       });
   }
 
-  setupExerciseCard(card, sessionExerciseId) {
-    const autoSave = new AutoSave(this.sessionId, sessionExerciseId);
+  async savedBeforeReload() {
+    const saved = await AutoSave.saveAll();
+    if (!saved) {
+      alert("No connection, so this can't be changed yet. Try again.");
+    }
+    return saved;
+  }
 
-    // Adding or dropping a set reloads the page, so flush anything still
-    // sitting in the debounce first rather than losing it.
+  setupExerciseCard(card, sessionExerciseId) {
+    const autoSave = new AutoSave(
+      `/sessions/${this.sessionId}/exercises/${sessionExerciseId}/save`,
+    );
+    if (autoSave.unsaved) this.restoreExerciseData(card, autoSave.unsaved);
+
+    // Adding or dropping a set reloads the page, so save the shown sets first
     card.querySelectorAll(".set-add__form").forEach((form) => {
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
-        try {
-          await Promise.all(this.saveDescriptions.map((save) => save()));
-          await autoSave.saveImmediate(this.collectExerciseData(card, false));
-        } catch (error) {
-          console.error("Save before set change failed:", error);
-        }
-        form.submit();
+        autoSave.change(this.collectExerciseData(card, false));
+        if (await this.savedBeforeReload()) form.submit();
       });
     });
 
@@ -403,7 +398,7 @@ class SessionManager {
 
     [...weightInputs, ...repsInputs].forEach((input) => {
       input.addEventListener("input", () => {
-        autoSave.saveDebounced("sets", () => this.collectExerciseData(card, false), 1000);
+        autoSave.change(this.collectExerciseData(card, false), 1000);
       });
     });
 
@@ -411,7 +406,7 @@ class SessionManager {
     const notesTextarea = card.querySelector(".exercise-notes");
     if (notesTextarea) {
       notesTextarea.addEventListener("input", () => {
-        autoSave.saveDebounced("notes", () => this.collectExerciseData(card, false), 2000);
+        autoSave.change(this.collectExerciseData(card, false), 2000);
       });
     }
 
@@ -448,7 +443,7 @@ class SessionManager {
         }
 
         const data = this.collectExerciseData(card, false);
-        autoSave.saveImmediate(data);
+        autoSave.change(data);
 
         // Start rest timer when checking a set as done
         if (checkbox.checked && restSeconds > 0) {
@@ -470,7 +465,7 @@ class SessionManager {
     if (dropsetCheckbox) {
       dropsetCheckbox.addEventListener("change", () => {
         const data = this.collectExerciseData(card, false);
-        autoSave.saveImmediate(data);
+        autoSave.change(data);
       });
     }
 
@@ -489,17 +484,49 @@ class SessionManager {
         }
 
         const data = this.collectExerciseData(card, true);
-        autoSave.saveImmediate(data);
+        autoSave.change(data);
       });
     });
 
-    this.autoSavers.set(sessionExerciseId, autoSave);
+    this.finalSaves.push(() => {
+      // Include effort_tag when finishing, only if there are completed sets
+      const data = this.collectExerciseData(card, true);
+      if (data.sets.some((s) => s.is_done === 1)) autoSave.change(data);
+    });
   }
 
   nextCardContinues(card) {
     const exerciseId = (c) =>
       c?.querySelector(".exercise-card__title-select")?.value;
     return exerciseId(card) === exerciseId(card.nextElementSibling);
+  }
+
+  /**
+   * Put back changes the server never got, the reverse of collectExerciseData
+   */
+  restoreExerciseData(card, data) {
+    card.querySelector(".exercise-notes").value = data.notes ?? "";
+
+    const dropsetCheckbox = card.querySelector(".dropset-done");
+    if (dropsetCheckbox) dropsetCheckbox.checked = data.dropset_done === 1;
+
+    if (data.effort_tag) {
+      card.querySelectorAll(".weight-change__btn").forEach((btn) => {
+        btn.setAttribute(
+          "aria-pressed",
+          String(btn.dataset.effortTag === data.effort_tag),
+        );
+      });
+    }
+
+    data.sets.forEach((set) => {
+      const field = (name) =>
+        card.querySelector(`.set-${name}[data-set-number="${set.set_number}"]`);
+      if (!field("weight")) return;
+      field("weight").value = set.weight_kg || "";
+      field("reps").value = set.reps || "";
+      field("done").checked = set.is_done === 1;
+    });
   }
 
   collectExerciseData(card, includeEffortTag = false) {
@@ -603,36 +630,12 @@ class SessionManager {
     confirmBtn.addEventListener("click", async () => {
       hideModal();
 
-      // Save all exercise data one final time
-      const exerciseCards = document.querySelectorAll(".exercise-card");
-      const savePromises = [];
-
-      for (const card of exerciseCards) {
-        const sessionExerciseId = parseInt(
-          card.dataset.sessionExerciseId
-        );
-        const autoSave = this.autoSavers.get(sessionExerciseId);
-        if (autoSave) {
-          // Include effort_tag when finishing (final save should include all data)
-          const data = this.collectExerciseData(card, true);
-          // Only save if there are completed sets
-          const hasCompletedSets = data.sets.some((s) => s.is_done === 1);
-          if (hasCompletedSets) {
-            savePromises.push(autoSave.saveImmediate(data));
-          }
-        }
-      }
-
-      // Wait for all saves to complete
-      await Promise.all(savePromises);
-
-      // Stop the rest timer
-      this.restTimer.stop();
-
-      // Finish session
       try {
         finishButton.disabled = true;
         finishButton.textContent = "Finishing...";
+
+        this.finalSaves.forEach((save) => save());
+        if (!(await AutoSave.saveAll())) throw new Error("Saving failed");
 
         const response = await fetch(
           `/sessions/${this.sessionId}/finish`,
@@ -645,11 +648,13 @@ class SessionManager {
           throw new Error(`Finish failed: ${response.statusText}`);
         }
 
+        this.restTimer.stop();
+
         const result = await response.json();
         window.location.href = result.redirect || "/";
       } catch (error) {
         console.error("Finish error:", error);
-        alert("Error finishing. Try again.");
+        alert("Couldn't finish. Nothing is lost, try again once you have signal.");
         finishButton.disabled = false;
         finishButton.textContent = "Finish";
       }

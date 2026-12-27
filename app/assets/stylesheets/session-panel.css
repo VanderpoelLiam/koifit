@@ -1,4 +1,20 @@
 @layer components {
+  .unsaved-message {
+    position: fixed;
+    bottom: calc(var(--space-md) + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: var(--space-xs) var(--space-md);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    color: var(--color-bg);
+    background-color: var(--color-ink);
+    border-radius: var(--radius-lg);
+    pointer-events: none;
+    z-index: 100;
+  }
+
   .session-exercises {
     padding: var(--space-sm);
     max-width: 680px;

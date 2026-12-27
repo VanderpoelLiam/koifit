@@ -353,39 +353,18 @@ async def save_exercise(
         await db.commit()
 
     if data.sets:
-        for set_data in data.sets:
-            cursor = await db.execute(
-                """SELECT id FROM set_entry
-                   WHERE session_exercise_id = ? AND set_number = ?""",
-                (session_exercise_id, set_data.set_number),
-            )
-            existing = await cursor.fetchone()
-
-            if existing:
-                await db.execute(
-                    """UPDATE set_entry
-                       SET weight_kg = ?, reps = ?, is_done = ?
-                       WHERE id = ?""",
-                    (
-                        set_data.weight_kg,
-                        set_data.reps,
-                        set_data.is_done,
-                        existing["id"],
-                    ),
-                )
-            else:
-                await db.execute(
-                    """INSERT INTO set_entry
-                       (session_exercise_id, set_number, weight_kg, reps, is_done, is_drop)
-                       VALUES (?, ?, ?, ?, ?, 0)""",
-                    (
-                        session_exercise_id,
-                        set_data.set_number,
-                        set_data.weight_kg,
-                        set_data.reps,
-                        set_data.is_done,
-                    ),
-                )
+        await db.executemany(
+            """INSERT INTO set_entry
+               (session_exercise_id, set_number, weight_kg, reps, is_done, is_drop)
+               VALUES (?, ?, ?, ?, ?, 0)
+               ON CONFLICT (session_exercise_id, set_number) DO UPDATE SET
+               weight_kg = excluded.weight_kg, reps = excluded.reps,
+               is_done = excluded.is_done""",
+            [
+                (session_exercise_id, s.set_number, s.weight_kg, s.reps, s.is_done)
+                for s in data.sets
+            ],
+        )
         await db.commit()
 
     return SaveExerciseResponse(status="ok")
