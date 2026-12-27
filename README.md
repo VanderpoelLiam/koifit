@@ -22,8 +22,17 @@ Every push to `main` publishes `ghcr.io/vanderpoelliam/koifit:latest`. Keep the 
 docker run -d -p 8000:8000 -v koifit-data:/data -e DB_PATH=/data/db.sqlite ghcr.io/vanderpoelliam/koifit:latest
 ```
 
-To install it on an iPhone, open it in Safari and tap **Share**, then **Add to Home Screen**.
+## PWA & iOS Timer Notifications
 
-## To do
+KoiFit works as a Progressive Web App (PWA) with background timer notifications on iOS.
 
-See [BACKLOG.md](BACKLOG.md).
+### Installation (iOS)
+
+1. Open KoiFit in your browser
+2. Tap the **Share** button
+3. Scroll down and tap **"Add to Home Screen"**
+4. Tap **"Add"**
+5. Open KoiFit from your home screen
+6. **Allow notifications** when prompted
+
+Once installed, rest timer notifications will work even when you switch to other apps.
