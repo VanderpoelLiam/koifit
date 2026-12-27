@@ -8,20 +8,12 @@ class RestTimer {
   static STORAGE_KEY = "koifit_rest_timer";
 
   constructor() {
-    this.timerElement = document.getElementById("rest-timer");
-    this.timeDisplay = document.getElementById("timer-time");
     this.headerTimerDisplay = document.getElementById("header-rest-timer");
     this.headerTimerTime = document.getElementById("header-rest-timer-time");
     this.headerSkipButton = document.getElementById("header-rest-timer-skip");
-    this.skipButton = document.getElementById("timer-skip");
     this.intervalId = null;
     this.remainingSeconds = 0;
-    this.totalSeconds = 0;
     this.endTime = null;
-
-    if (this.skipButton) {
-      this.skipButton.addEventListener("click", () => this.stop());
-    }
 
     if (this.headerSkipButton) {
       this.headerSkipButton.addEventListener("click", () => this.stop());
@@ -117,10 +109,6 @@ class RestTimer {
     this.startServiceWorkerTimer(seconds);
 
     this.remainingSeconds = seconds;
-    this.totalSeconds = seconds;
-    if (this.timerElement) {
-      this.timerElement.hidden = true; // Hide floating timer, use header instead
-    }
     if (this.headerTimerDisplay) {
       this.headerTimerDisplay.hidden = false;
     }
@@ -141,9 +129,6 @@ class RestTimer {
 
       if (remaining > 0) {
         this.remainingSeconds = remaining;
-        if (this.timerElement) {
-          this.timerElement.hidden = true; // Hide floating timer
-        }
         if (this.headerTimerDisplay) {
           this.headerTimerDisplay.hidden = false;
         }
@@ -180,10 +165,6 @@ class RestTimer {
     }
     localStorage.removeItem(RestTimer.STORAGE_KEY);
     this.stopServiceWorkerTimer();
-    if (this.timerElement) {
-      this.timerElement.hidden = true;
-      this.timerElement.classList.remove("rest-timer--complete");
-    }
     if (this.headerTimerDisplay) {
       this.headerTimerDisplay.hidden = true;
     }
@@ -201,9 +182,6 @@ class RestTimer {
   showComplete() {
     if (this.headerTimerTime) {
       this.headerTimerTime.textContent = "Done!";
-    }
-    if (this.timeDisplay) {
-      this.timeDisplay.textContent = "Done!";
     }
 
     // Play sound
@@ -289,9 +267,6 @@ class RestTimer {
     const mins = Math.floor(this.remainingSeconds / 60);
     const secs = this.remainingSeconds % 60;
     const timeText = `${mins}:${secs.toString().padStart(2, "0")}`;
-    if (this.timeDisplay) {
-      this.timeDisplay.textContent = timeText;
-    }
     if (this.headerTimerTime) {
       this.headerTimerTime.textContent = timeText;
     }

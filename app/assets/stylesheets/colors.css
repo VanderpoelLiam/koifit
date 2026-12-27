@@ -8,10 +8,8 @@
     /* Supporting colors with Zen aesthetic */
     --lch-green: 65% 0.12 145;
     --lch-red: 60% 0.15 25;
-    --lch-blue: 60% 0.12 240;
 
     /* Warm neutrals with subtle chroma for organic feel */
-    --lch-gray: 50% 0.01 35;
 
     /* Base primitives with subtle warmth */
     --lch-bg: 98% 0.005 35;
@@ -32,7 +30,6 @@
     --color-accent-dark: oklch(var(--lch-coral-dark));
     --color-success: oklch(var(--lch-green));
     --color-danger: oklch(var(--lch-red));
-    --color-info: oklch(var(--lch-blue));
 
 
     /* Warm shadow tones for softer appearance */
@@ -46,7 +43,6 @@
       --lch-coral-dark: 65% 0.14 35;
       --lch-green: 72% 0.12 145;
       --lch-red: 68% 0.14 25;
-      --lch-blue: 70% 0.12 240;
 
       /* Base grayscale primitives - Dark mode with warmth */
       --lch-bg: 15% 0.01 35;
@@ -55,7 +51,6 @@
       --lch-ink-muted: 65% 0.015 35;
       --lch-border: 28% 0.015 35;
       --lch-border-subtle: 20% 0.01 35;
-      --lch-gray: 65% 0.01 35;
 
       /* Darker shadow for dark mode */
       --shadow-color: 25 8% 4%;

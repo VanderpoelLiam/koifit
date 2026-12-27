@@ -66,23 +66,6 @@
     --btn-background: var(--color-bg-subtle);
   }
 
-  /* Danger button */
-  .btn--danger {
-    --btn-background: var(--color-danger);
-    --btn-color: white;
-    --btn-border-color: var(--color-danger);
-  }
-
-  /* Ghost button */
-  .btn--ghost {
-    --btn-background: transparent;
-    --btn-border-color: transparent;
-  }
-
-  .btn--ghost:hover {
-    --btn-background: var(--color-bg-subtle);
-  }
-
   /* Session action buttons container */
   .session-actions {
     display: flex;

@@ -31,17 +31,13 @@ serve-tailscale:
     # Start uvicorn (this will block until interrupted)
     uv run uvicorn main:app --reload
 
-# Reset database (purge and reinitialize from schema + seed)
-db-reset:
-    uv run python init_db.py
-
 # Build the Docker image
 build:
     docker build -t koifit .
 
 # Start the Docker containers
 up:
-    docker run -d --name koifit -p 8000:8000 -v data:/app koifit
+    docker run -d --name koifit -p 8000:8000 -v koifit-data:/data -e DB_PATH=/data/db.sqlite koifit
 
 # Stop the Docker containers
 down:

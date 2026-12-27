@@ -23,15 +23,11 @@ async def apply_seed(db):
     await db.executescript(seed_sql)
 
 
-async def init_database(db_path, overwrite=False):
+async def init_database(db_path):
     """
     Create and seed a SQLite database at db_path.
-
-    If overwrite is True and the file exists, it will be removed first.
     """
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    if overwrite and db_path.exists():
-        db_path.unlink()
 
     async with aiosqlite.connect(str(db_path)) as db:
         await apply_schema(db)
@@ -45,4 +41,4 @@ async def ensure_database(db_path):
     """
     if db_path.exists():
         return
-    await init_database(db_path, overwrite=False)
+    await init_database(db_path)
