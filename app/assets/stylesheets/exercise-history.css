@@ -121,6 +121,14 @@
     margin-block-end: 0.5rem;
   }
 
+  .history-detail__part + .history-detail__part {
+    margin-block-start: var(--space-md);
+  }
+
+  .history-detail__label {
+    font-size: var(--text-sm);
+  }
+
   .history-detail__effort--increase {
     color: var(--color-success);
     font-weight: 600;

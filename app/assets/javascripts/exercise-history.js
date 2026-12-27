@@ -181,9 +181,14 @@ if (history.length === 0) {
     const item = document.createElement("button");
     item.className = "history-session";
 
-    const workingSets = session.sets.filter((s) => !s.is_drop);
-    const setsText = workingSets
-      .map((s) => formatWeight(s.weight_kg) + " × " + s.reps)
+    const setsHtml = session.parts
+      .map((part) => {
+        const sets = part.sets
+          .filter((s) => !s.is_drop)
+          .map((s) => formatWeight(s.weight_kg) + " × " + s.reps)
+          .join("  ·  ");
+        return part.label ? sets + " " + arrowHtml(part.effort_tag) : sets;
+      })
       .join("  ·  ");
 
     let html =
@@ -191,17 +196,10 @@ if (history.length === 0) {
       formatDetailDate(session.date) +
       "</span>";
     html +=
-      '<span class="history-session__sets">' +
-      escapeHtml(setsText) +
-      "</span>";
+      '<span class="history-session__sets">' + setsHtml + "</span>";
 
-    if (session.effort_tag === "increase") {
-      html +=
-        '<span class="history-session__tag history-session__tag--increase">↑</span>';
-    } else if (session.effort_tag === "decrease") {
-      html +=
-        '<span class="history-session__tag history-session__tag--decrease">↓</span>';
-    }
+    // Heavy and back off each show their own arrow next to their sets
+    if (!session.parts[0].label) html += arrowHtml(session.parts[0].effort_tag);
 
     item.innerHTML = html;
     item.addEventListener("click", () => selectSession(i));
@@ -213,48 +211,56 @@ if (history.length === 0) {
   function showDetail(session) {
     const detail = document.getElementById("session-detail");
     const dateEl = document.getElementById("detail-date");
-    const effortEl = document.getElementById("detail-effort");
-    const noteEl = document.getElementById("detail-note");
-    const setsEl = document.getElementById("detail-sets");
+    const partsEl = document.getElementById("detail-parts");
 
     dateEl.textContent = formatDetailDate(session.date);
 
-    if (session.effort_tag === "increase") {
-      effortEl.innerHTML =
+    partsEl.innerHTML = session.parts.map(partHtml).join("");
+    detail.hidden = false;
+  }
+
+  function partHtml(part) {
+    let html = '<div class="history-detail__part">';
+
+    if (part.label) {
+      html += `<h4 class="history-detail__label">${escapeHtml(part.label)}</h4>`;
+    }
+
+    if (part.effort_tag === "increase") {
+      html +=
         '<span class="history-detail__effort--increase">↑ Increase weight</span>';
-    } else if (session.effort_tag === "decrease") {
-      effortEl.innerHTML =
+    } else if (part.effort_tag === "decrease") {
+      html +=
         '<span class="history-detail__effort--decrease">↓ Decrease weight</span>';
-    } else {
-      effortEl.innerHTML = "";
     }
 
-    if (session.next_time_note) {
-      noteEl.innerHTML = `<p class="history-detail__note-text">${escapeHtml(session.next_time_note)}</p>`;
-    } else {
-      noteEl.innerHTML = "";
+    if (part.next_time_note) {
+      html += `<p class="history-detail__note-text">${escapeHtml(part.next_time_note)}</p>`;
     }
 
-    const workingSets = session.sets.filter((s) => !s.is_drop);
-    const dropSets = session.sets.filter((s) => s.is_drop);
+    const formatSet = (s) =>
+      formatWeight(s.weight_kg) + " kg × " + s.reps + " reps";
+    const dropSets = part.sets.filter((s) => s.is_drop);
 
-    let setsHtml = workingSets
-      .map((s) => formatWeight(s.weight_kg) + " kg × " + s.reps + " reps")
+    html += '<div class="history-detail__sets">';
+    html += part.sets
+      .filter((s) => !s.is_drop)
+      .map(formatSet)
       .join("<br>");
-
     if (dropSets.length > 0) {
-      setsHtml +=
+      html +=
         '<br><span class="text-quiet">Drop: ' +
-        dropSets
-          .map(
-            (s) => formatWeight(s.weight_kg) + " kg × " + s.reps + " reps",
-          )
-          .join(", ") +
+        dropSets.map(formatSet).join(", ") +
         "</span>";
     }
+    return html + "</div></div>";
+  }
 
-    setsEl.innerHTML = setsHtml;
-    detail.hidden = false;
+  function arrowHtml(effortTag) {
+    const arrow = { increase: "↑", decrease: "↓" }[effortTag];
+    return arrow
+      ? `<span class="history-session__tag history-session__tag--${effortTag}">${arrow}</span>`
+      : "";
   }
 
   function selectSession(index) {

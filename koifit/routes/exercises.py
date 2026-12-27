@@ -7,7 +7,7 @@ import json
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import HTMLResponse
 
-from koifit.templates import templates, title_qualifier
+from koifit.templates import TITLE_QUALIFIER, templates, title_qualifier
 
 router = APIRouter()
 
@@ -19,11 +19,13 @@ async def slot_history(slot_id: int, request: Request, exercise_id: int | None =
 
     Scoped to the exercise as well as the slot, so an exercise swapped in for a
     session keeps its own progression instead of joining the slot's line.
+    "(Heavy)" and "(Back off)" slots of the same lift share one page.
     """
     db = request.app.state.db
 
     cursor = await db.execute(
-        "SELECT id, title, preferred_exercise_id FROM slot WHERE id = ?", (slot_id,)
+        "SELECT id, day_id, title, preferred_exercise_id FROM slot WHERE id = ?",
+        (slot_id,),
     )
     slot = await cursor.fetchone()
     if not slot:
@@ -37,23 +39,33 @@ async def slot_history(slot_id: int, request: Request, exercise_id: int | None =
     if not exercise:
         raise HTTPException(status_code=404, detail="Exercise not found")
 
-    # Title the page after the exercise, keeping any "(Heavy)" / "(Back off)"
-    # qualifier so the two slots sharing an exercise stay distinguishable.
-    qualifier = title_qualifier(slot["title"])
-    title = f"{exercise['name']} {qualifier}" if qualifier else exercise["name"]
+    slot_labels = {slot_id: None}
+    if title_qualifier(slot["title"]):
+        cursor = await db.execute(
+            "SELECT id, title FROM slot WHERE day_id = ?", (slot["day_id"],)
+        )
+        base_title = TITLE_QUALIFIER.sub("", slot["title"])
+        slot_labels = {
+            s["id"]: qualifier.strip("()")
+            for s in await cursor.fetchall()
+            if (qualifier := title_qualifier(s["title"]))
+            and TITLE_QUALIFIER.sub("", s["title"]) == base_title
+        }
 
-    # Get all finished sessions for this exercise in this slot, with their sets
+    # Get all finished sessions for this exercise in these slots, with their sets
+    placeholders = ", ".join("?" * len(slot_labels))
     cursor = await db.execute(
-        """SELECT s.id as session_id, s.date,
-                  se.id as se_id, se.effort_tag, se.next_time_note,
+        f"""SELECT s.id as session_id, s.date,
+                  se.slot_id, se.effort_tag, se.next_time_note,
                   st.set_number, st.weight_kg, st.reps, st.is_drop
            FROM session_exercise se
            JOIN session s ON se.session_id = s.id
            JOIN set_entry st ON st.session_exercise_id = se.id
-           WHERE se.slot_id = ? AND se.exercise_id = ?
+           JOIN slot sl ON se.slot_id = sl.id
+           WHERE se.slot_id IN ({placeholders}) AND se.exercise_id = ?
                  AND s.is_finished = 1 AND st.is_done = 1
-           ORDER BY s.date ASC, s.id ASC, st.set_number ASC""",
-        (slot_id, exercise_id),
+           ORDER BY s.date ASC, s.id ASC, sl.ordinal ASC, st.set_number ASC""",
+        (*slot_labels, exercise_id),
     )
     rows = await cursor.fetchall()
 
@@ -65,16 +77,23 @@ async def slot_history(slot_id: int, request: Request, exercise_id: int | None =
             sessions[sid] = {
                 "session_id": sid,
                 "date": row["date"],
-                "effort_tag": row["effort_tag"],
-                "next_time_note": row["next_time_note"],
-                "sets": [],
+                "parts": {},
                 "best_1rm": 0.0,
                 "volume": 0.0,
             }
         weight = row["weight_kg"]
         reps = row["reps"]
         is_drop = row["is_drop"]
-        sessions[sid]["sets"].append(
+        part = sessions[sid]["parts"].setdefault(
+            row["slot_id"],
+            {
+                "label": slot_labels[row["slot_id"]],
+                "effort_tag": row["effort_tag"],
+                "next_time_note": row["next_time_note"],
+                "sets": [],
+            },
+        )
+        part["sets"].append(
             {
                 "set_number": row["set_number"],
                 "weight_kg": weight,
@@ -91,12 +110,12 @@ async def slot_history(slot_id: int, request: Request, exercise_id: int | None =
         if not is_drop and weight > 0:
             sessions[sid]["volume"] = round(sessions[sid]["volume"] + weight * reps, 1)
 
-    history = list(sessions.values())
+    history = [{**s, "parts": list(s["parts"].values())} for s in sessions.values()]
 
     template = templates.get_template("pages/exercise_history.html")
     return HTMLResponse(
         template.render(
-            slot_title=title,
+            slot_title=exercise["name"],
             history_json=json.dumps(history),
         )
     )
