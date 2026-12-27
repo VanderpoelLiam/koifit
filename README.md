@@ -22,7 +22,6 @@ Open `http://localhost:8000` in your browser. The database is auto-created and s
 just install   # Install all dependencies (including dev extras)
 just serve     # Run the development server with reload
 just check     # Run code quality checks (ruff format + lint)
-just test      # Run tests
 ```
 
 Run `just` to see all available commands.

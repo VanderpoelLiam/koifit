@@ -72,8 +72,15 @@
                         </tr>
                     </thead>
                     <tbody>
+                        {% set row = namespace(weight="", reps="") %}
                         {% for set_num in range(1, se.working_sets + 1) %}
                         {% set existing_set = se.sets | selectattr("set_number", "equalto", set_num) | first %}
+                        {# Added sets keep the values from the row above #}
+                        {% if existing_set or set_num <= se.slot.working_sets_count %}
+                        {% set source = existing_set or (se.previous.sets[set_num - 1] if se.previous) %}
+                        {% set row.weight = source.weight_kg|weight if source else "" %}
+                        {% set row.reps = source.reps if source else "" %}
+                        {% endif %}
                         <tr class="set-row">
                             <td class="set-table__number" data-label="Set">{{ set_num }}</td>
                             <td class="set-table__weight" data-label="Weight (kg)">
@@ -81,8 +88,9 @@
                                     type="number"
                                     class="input set-weight"
                                     data-set-number="{{ set_num }}"
-                                    value="{% if existing_set %}{{ existing_set.weight_kg|weight }}{% elif se.previous and se.previous.sets | length >= set_num %}{{ se.previous.sets[set_num - 1].weight_kg|weight }}{% endif %}"
+                                    value="{{ row.weight }}"
                                     step="0.25"
+                                    required
                                 />
                             </td>
                             <td class="set-table__reps" data-label="Reps">
@@ -90,7 +98,9 @@
                                     type="number"
                                     class="input set-reps"
                                     data-set-number="{{ set_num }}"
-                                    value="{% if existing_set %}{{ existing_set.reps }}{% elif se.previous and se.previous.sets | length >= set_num %}{{ se.previous.sets[set_num - 1].reps }}{% endif %}"
+                                    value="{{ row.reps }}"
+                                    min="1"
+                                    required
                                 />
                             </td>
                             <td class="set-table__done" data-label="Done">

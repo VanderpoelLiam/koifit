@@ -166,6 +166,8 @@ async def session_page(session_id, request: Request):
                FROM session_exercise se
                JOIN session s ON se.session_id = s.id
                WHERE se.slot_id = ? AND se.exercise_id = ? AND s.is_finished = 1
+                     AND EXISTS (SELECT 1 FROM set_entry st
+                                 WHERE st.session_exercise_id = se.id AND st.is_done = 1)
                ORDER BY s.date DESC, s.id DESC
                LIMIT 1""",
             (slot["id"], exercise_id),

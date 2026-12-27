@@ -16,10 +16,6 @@ check:
     uv run ruff check .
     uv run pre-commit run --all-files
 
-# Run tests
-test:
-    uv run pytest
-
 # Serve the app locally with reload
 serve:
     uv run uvicorn main:app --reload

@@ -351,7 +351,7 @@ class SessionManager {
 
     // Adding or dropping a set reloads the page, so flush anything still
     // sitting in the debounce first rather than losing it.
-    card.querySelectorAll(".set-count__form").forEach((form) => {
+    card.querySelectorAll(".set-add__form").forEach((form) => {
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         try {
@@ -369,8 +369,7 @@ class SessionManager {
 
     [...weightInputs, ...repsInputs].forEach((input) => {
       input.addEventListener("input", () => {
-        const data = this.collectExerciseData(card, false);
-        autoSave.saveDebounced("sets", data, 1000);
+        autoSave.saveDebounced("sets", () => this.collectExerciseData(card, false), 1000);
       });
     });
 
@@ -378,8 +377,7 @@ class SessionManager {
     const notesTextarea = card.querySelector(".exercise-notes");
     if (notesTextarea) {
       notesTextarea.addEventListener("input", () => {
-        const data = this.collectExerciseData(card, false);
-        autoSave.saveDebounced("notes", data, 2000);
+        autoSave.saveDebounced("notes", () => this.collectExerciseData(card, false), 2000);
       });
     }
 
@@ -403,6 +401,18 @@ class SessionManager {
     const doneCheckboxes = card.querySelectorAll(".set-done");
     doneCheckboxes.forEach((checkbox) => {
       checkbox.addEventListener("change", () => {
+        const row = checkbox.closest(".set-row");
+        const weight = row.querySelector(".set-weight");
+        const reps = row.querySelector(".set-reps");
+        const missing = weight.validity.valueMissing
+          ? weight
+          : !reps.validity.valid && reps;
+        if (checkbox.checked && missing) {
+          checkbox.checked = false;
+          missing.reportValidity();
+          return;
+        }
+
         const data = this.collectExerciseData(card, false);
         autoSave.saveImmediate(data);
 
@@ -411,8 +421,8 @@ class SessionManager {
           const setNumber = parseInt(checkbox.dataset.setNumber);
           const isLastSet = setNumber === workingSetsCount;
 
-          // Don't start timer on last set if there's a dropset (dropset comes immediately)
-          if (isLastSet && hasDropset) {
+          // No rest after the last set, unless the next card continues the exercise (heavy, then back off)
+          if (isLastSet && (hasDropset || !this.nextCardContinues(card))) {
             return;
           }
 
@@ -450,6 +460,12 @@ class SessionManager {
     });
 
     this.autoSavers.set(sessionExerciseId, autoSave);
+  }
+
+  nextCardContinues(card) {
+    const exerciseId = (c) =>
+      c?.querySelector(".exercise-card__title-select")?.value;
+    return exerciseId(card) === exerciseId(card.nextElementSibling);
   }
 
   collectExerciseData(card, includeEffortTag = false) {

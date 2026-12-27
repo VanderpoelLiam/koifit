@@ -128,9 +128,9 @@ export class AutoSave {
   }
 
   /**
-   * Save with debounce (for inputs)
+   * Save with debounce (for inputs), reading the values when the delay ends
    */
-  saveDebounced(key, data, delay) {
-    this.debounce(key, () => this.save(data), delay);
+  saveDebounced(key, getData, delay) {
+    this.debounce(key, () => this.save(getData()), delay);
   }
 }
