@@ -19,13 +19,10 @@
     align-items: center;
     justify-content: center;
     line-height: 0;
-    opacity: 0.85;
-    transition: opacity var(--transition-fast);
     flex-shrink: 0;
   }
 
   .page-header__logo:hover {
-    opacity: 1;
     text-decoration: none;
   }
 
