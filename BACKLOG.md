@@ -4,7 +4,6 @@ Add comments under any item. Delete what you don't want.
 
 ## Easy fixes, do first
 
-- [ ] **6. Show when to increase weight.** Lost when history replaced the "Last time" panel, along with last session's notes.
 - [ ] **12. Rename Koifit to KoiFit.**
 
 ## Bigger, later
@@ -56,3 +55,4 @@ Changes to `seed.sql` don't reach an existing database, so these need 8 and 9 or
 - [x] **19. Keep last weights after skipping an exercise**
 - [x] **4. Added sets copy weight and reps from the set above**
 - [x] **20. Keep a tick made right after typing**
+- [x] **6. Show when to increase or decrease weight**

@@ -61,6 +61,14 @@
             </div>
             {% endif %}
 
+            {% set tag = se.previous.effort_tag if se.previous %}
+            {% if tag in ("increase", "decrease") %}
+            <div class="exercise-card__last-time">
+                <span class="exercise-card__arrow" aria-hidden="true">{{ "↑" if tag == "increase" else "↓" }}</span>
+                <span>{{ tag|capitalize }} weight</span>
+            </div>
+            {% endif %}
+
             <div class="exercise-card__sets">
                 <table class="set-table">
                     <thead>

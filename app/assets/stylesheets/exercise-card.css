@@ -93,80 +93,20 @@
     font-weight: 400;
   }
 
-  /* Previous workout section - collapsible and calm */
-  .exercise-card__previous {
+  /* Weight change from last time */
+  .exercise-card__last-time {
+    display: flex;
+    gap: var(--space-xs);
     margin-block-end: var(--space-sm);
-    padding: var(--space-sm);
-    background-color: var(--color-bg-subtle);
-    border: 1px solid var(--color-border-subtle);
+    padding: var(--space-xs) var(--space-sm);
+    background-color: oklch(var(--lch-coral) / 0.12);
     border-radius: var(--radius-sm);
     font-size: var(--text-sm);
   }
 
-  .exercise-card__previous-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-    user-select: none;
-    padding: var(--space-xs);
-    margin: calc(-1 * var(--space-xs));
-    border-radius: var(--radius-sm);
-    transition: background-color var(--transition-fast);
-  }
-
-  .exercise-card__previous-header:hover {
-    background-color: var(--color-border-subtle);
-  }
-
-  .exercise-card__previous-header span:first-child {
-    font-weight: 500;
-    color: var(--color-ink);
-  }
-
-  .exercise-card__previous-header span:last-child {
-    transition: transform var(--transition-fast);
-    color: var(--color-ink-muted);
-  }
-
-  .exercise-card__previous-header:has(+ [hidden]) span:last-child {
-    transform: rotate(-90deg);
-  }
-
-  .exercise-card__previous-content {
-    margin-block-start: var(--space-md);
-    padding-block-start: var(--space-md);
-    border-top: 1px solid var(--color-border-subtle);
-  }
-
-  .exercise-card__previous-content[hidden] {
-    display: none;
-  }
-
-  .previous-note {
-    margin-block-end: var(--space-xs);
-    color: var(--color-ink);
-    font-style: italic;
-    line-height: 1.4;
-  }
-
-  .previous-effort {
-    margin-block-end: var(--space-xs);
-    font-size: var(--text-sm);
-    font-weight: 500;
+  .exercise-card__arrow {
+    font-weight: 700;
     color: var(--color-accent);
-  }
-
-  .previous-sets {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .previous-set {
-    font-size: var(--text-sm);
-    color: var(--color-ink-muted);
-    font-variant-numeric: tabular-nums;
   }
 
   /* Warmup section */
