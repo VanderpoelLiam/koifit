@@ -40,27 +40,32 @@ async def get_next_day_id(db):
     return days[0]["id"]
 
 
+async def get_unfinished_session(db):
+    """The workout in progress, with its day's label, or None."""
+    cursor = await db.execute(
+        """SELECT s.id, d.label
+           FROM session s
+           JOIN day d ON s.day_id = d.id
+           WHERE s.is_finished = 0
+           LIMIT 1"""
+    )
+    return await cursor.fetchone()
+
+
 @router.get("/", response_class=HTMLResponse)
 async def home(request: Request):
     """Home page - shows resume option or day selection."""
     db = request.app.state.db
-    cursor = await db.execute(
-        "SELECT id, day_id FROM session WHERE is_finished = 0 LIMIT 1"
-    )
-    unfinished = await cursor.fetchone()
+    unfinished = await get_unfinished_session(db)
 
     template = templates.get_template("pages/index.html")
 
     if unfinished:
-        cursor = await db.execute(
-            "SELECT label FROM day WHERE id = ?", (unfinished["day_id"],)
-        )
-        day = await cursor.fetchone()
         return HTMLResponse(
             template.render(
                 has_unfinished_session=True,
                 session_id=unfinished["id"],
-                day_label=day["label"] if day else "Workout",
+                day_label=unfinished["label"],
             )
         )
 
@@ -76,16 +81,18 @@ async def home(request: Request):
 
 
 @router.get("/days", response_class=HTMLResponse)
-async def days_page(request: Request):
-    """Day selection page."""
+async def days_page(request: Request, start: int | None = None):
+    """Day selection page, asking first when start would discard a workout."""
     db = request.app.state.db
     cursor = await db.execute("SELECT id, label, ordinal FROM day ORDER BY ordinal")
-    days = await cursor.fetchall()
+    days = [dict(day) for day in await cursor.fetchall()]
     template = templates.get_template("pages/days.html")
     return HTMLResponse(
         template.render(
-            days=[dict(day) for day in days],
+            days=days,
             next_day_id=await get_next_day_id(db),
+            start_day=next((day for day in days if day["id"] == start), None),
+            unfinished=await get_unfinished_session(db),
         )
     )
 

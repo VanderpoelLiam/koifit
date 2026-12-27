@@ -20,43 +20,34 @@ MIN_WORKING_SETS = 1
 MAX_WORKING_SETS = 10
 
 
-@router.post("/sessions/start/{day_id}")
-async def start_session(day_id, request: Request):
-    """Create a new session, discarding any unfinished session."""
-    db = request.app.state.db
-
-    # Delete any unfinished sessions and their related data
-    cursor = await db.execute("SELECT id FROM session WHERE is_finished = 0")
-    unfinished_sessions = await cursor.fetchall()
-
-    for unfinished in unfinished_sessions:
-        session_id = unfinished["id"]
-        # Get session_exercise IDs for this session
-        cursor = await db.execute(
-            "SELECT id FROM session_exercise WHERE session_id = ?", (session_id,)
-        )
-        session_exercises = await cursor.fetchall()
-
-        # Delete set_entries for each session_exercise
-        for se in session_exercises:
-            await db.execute(
-                "DELETE FROM set_entry WHERE session_exercise_id = ?", (se["id"],)
-            )
-
-        # Delete session_exercises
-        await db.execute(
-            "DELETE FROM session_exercise WHERE session_id = ?", (session_id,)
-        )
-
-        # Delete the session
-        await db.execute("DELETE FROM session WHERE id = ?", (session_id,))
-
+async def delete_session(db, session_id):
+    """Delete a session and everything logged in it."""
+    await db.execute(
+        """DELETE FROM set_entry WHERE session_exercise_id IN
+           (SELECT id FROM session_exercise WHERE session_id = ?)""",
+        (session_id,),
+    )
+    await db.execute("DELETE FROM session_exercise WHERE session_id = ?", (session_id,))
+    await db.execute("DELETE FROM session WHERE id = ?", (session_id,))
     await db.commit()
 
+
+@router.post("/sessions/start/{day_id}")
+async def start_session(day_id: int, request: Request, discard: bool = False):
+    """Create a new session, asking before discarding an unfinished one."""
+    db = request.app.state.db
+
     cursor = await db.execute("SELECT id FROM day WHERE id = ?", (day_id,))
-    day = await cursor.fetchone()
-    if not day:
+    if not await cursor.fetchone():
         raise HTTPException(status_code=404, detail="Day not found")
+
+    cursor = await db.execute("SELECT id FROM session WHERE is_finished = 0")
+    unfinished_sessions = await cursor.fetchall()
+    if unfinished_sessions and not discard:
+        return RedirectResponse(url=f"/days?start={day_id}", status_code=303)
+
+    for unfinished in unfinished_sessions:
+        await delete_session(db, unfinished["id"])
 
     today = date.today().isoformat()
     cursor = await db.execute(
@@ -402,23 +393,6 @@ async def discard_session(session_id, request: Request):
     if session["is_finished"]:
         raise HTTPException(status_code=400, detail="Cannot discard finished session")
 
-    # Get session_exercise IDs
-    cursor = await db.execute(
-        "SELECT id FROM session_exercise WHERE session_id = ?", (session_id,)
-    )
-    session_exercises = await cursor.fetchall()
-
-    # Delete set_entries for each session_exercise
-    for se in session_exercises:
-        await db.execute(
-            "DELETE FROM set_entry WHERE session_exercise_id = ?", (se["id"],)
-        )
-
-    # Delete session_exercises
-    await db.execute("DELETE FROM session_exercise WHERE session_id = ?", (session_id,))
-
-    # Delete the session
-    await db.execute("DELETE FROM session WHERE id = ?", (session_id,))
-    await db.commit()
+    await delete_session(db, session_id)
 
     return FinishSessionResponse(status="ok", redirect="/")

@@ -22,4 +22,17 @@
         </div>
     </div>
 </main>
+
+{% if start_day and unfinished %}
+<div class="modal-backdrop is-visible"></div>
+<div class="modal is-visible" role="alertdialog" aria-labelledby="discard-title" aria-modal="true">
+    <div class="modal__content">
+        <h2 class="modal__title" id="discard-title">Discard {{ unfinished.label }}?</h2>
+    </div>
+    <form class="modal__actions" method="post">
+        <button class="modal__btn modal__btn--confirm" formmethod="get" formaction="/sessions/{{ unfinished.id }}" autofocus>Resume</button>
+        <button class="modal__btn modal__btn--danger" formaction="/sessions/start/{{ start_day.id }}?discard=true">Discard</button>
+    </form>
+</div>
+{% endif %}
 {% endblock %}
