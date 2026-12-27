@@ -400,6 +400,15 @@ class SessionManager {
       input.addEventListener("input", () => {
         autoSave.change(this.collectExerciseData(card, false), 1000);
       });
+
+      // A set without both numbers can't be done
+      input.addEventListener("change", () => {
+        const checkbox = input.closest(".set-row").querySelector(".set-done");
+        if (!input.value && checkbox.checked) {
+          checkbox.checked = false;
+          autoSave.change(this.collectExerciseData(card, false));
+        }
+      });
     });
 
     // Setup notes textarea (debounced 2s)
@@ -523,7 +532,7 @@ class SessionManager {
       const field = (name) =>
         card.querySelector(`.set-${name}[data-set-number="${set.set_number}"]`);
       if (!field("weight")) return;
-      field("weight").value = set.weight_kg || "";
+      field("weight").value = set.weight_kg || set.reps ? set.weight_kg : "";
       field("reps").value = set.reps || "";
       field("done").checked = set.is_done === 1;
     });
@@ -538,7 +547,7 @@ class SessionManager {
     // Collect notes
     const notesTextarea = card.querySelector(".exercise-notes");
     if (notesTextarea) {
-      data.notes = notesTextarea.value.trim() || null;
+      data.notes = notesTextarea.value.trim();
     }
 
     // Collect dropset
@@ -578,15 +587,12 @@ class SessionManager {
         const reps = parseInt(repsInput.value) || 0;
         const isDone = doneCheckbox.checked ? 1 : 0;
 
-        // Only include sets that have been started (weight or reps entered)
-        if (weight > 0 || reps > 0 || isDone) {
-          data.sets.push({
-            set_number: setNumber,
-            weight_kg: weight,
-            reps: reps,
-            is_done: isDone,
-          });
-        }
+        data.sets.push({
+          set_number: setNumber,
+          weight_kg: weight,
+          reps: reps,
+          is_done: isDone,
+        });
       }
     });
 

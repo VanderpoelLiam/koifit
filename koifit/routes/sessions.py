@@ -248,6 +248,12 @@ async def swap_exercise(session_id, session_exercise_id, request: Request):
         "UPDATE session_exercise SET exercise_id = ? WHERE id = ?",
         (exercise_id, session_exercise_id),
     )
+    # Empty sets would hide the new exercise's last weights
+    await db.execute(
+        """DELETE FROM set_entry
+           WHERE session_exercise_id = ? AND weight_kg = 0 AND reps = 0""",
+        (session_exercise_id,),
+    )
     await db.commit()
 
     return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
@@ -329,7 +335,7 @@ async def save_exercise(
     params = []
     if data.notes is not None:
         updates.append("next_time_note = ?")
-        params.append(data.notes)
+        params.append(data.notes or None)
     if data.effort_tag is not None:
         updates.append("effort_tag = ?")
         params.append(data.effort_tag)

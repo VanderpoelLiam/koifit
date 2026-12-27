@@ -87,8 +87,9 @@
                         {# Added sets keep the values from the row above #}
                         {% if existing_set or set_num <= se.slot.working_sets_count %}
                         {% set source = existing_set or (se.previous.sets[set_num - 1] if se.previous) %}
-                        {% set row.weight = source.weight_kg|weight if source else "" %}
-                        {% set row.reps = source.reps if source else "" %}
+                        {# A set with neither was cleared, while 0 kg with reps is bodyweight #}
+                        {% set row.weight = source.weight_kg|weight if source and (source.weight_kg or source.reps) else "" %}
+                        {% set row.reps = source.reps or "" if source else "" %}
                         {% endif %}
                         <tr class="set-row">
                             <td class="set-table__number" data-label="Set">{{ set_num }}</td>
