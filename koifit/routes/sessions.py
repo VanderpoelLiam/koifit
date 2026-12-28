@@ -32,6 +32,15 @@ async def delete_session(db, session_id):
     await db.commit()
 
 
+async def require_unfinished(db, session_id):
+    """Refuse changes to a finished workout."""
+    cursor = await db.execute(
+        "SELECT 1 FROM session WHERE id = ? AND is_finished = 1", (session_id,)
+    )
+    if await cursor.fetchone():
+        raise HTTPException(status_code=409, detail="Session already finished")
+
+
 @router.post("/sessions/start/{day_id}")
 async def start_session(day_id: int, request: Request, discard: bool = False):
     """Create a new session, asking before discarding an unfinished one."""
@@ -69,8 +78,9 @@ async def session_page(session_id, request: Request):
         (session_id,),
     )
     session = await cursor.fetchone()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+    # Swiping back can lead to a finished or discarded workout
+    if not session or session["is_finished"]:
+        return RedirectResponse(url="/", status_code=303)
 
     cursor = await db.execute(
         "SELECT id, label FROM day WHERE id = ?", (session["day_id"],)
@@ -282,6 +292,7 @@ async def swap_exercise(session_id, session_exercise_id, request: Request):
     swapping back. The program is unchanged next time.
     """
     db = request.app.state.db
+    await require_unfinished(db, session_id)
 
     cursor = await db.execute(
         """SELECT id, slot_id, exercise_id FROM session_exercise
@@ -320,6 +331,7 @@ async def change_set_count(session_id, session_exercise_id, request: Request):
     next workout is back to the programmed number of sets.
     """
     db = request.app.state.db
+    await require_unfinished(db, session_id)
 
     cursor = await db.execute(
         """SELECT se.id, se.working_sets_count, s.working_sets_count AS slot_sets
@@ -375,6 +387,8 @@ async def save_exercise(
 ):
     """Auto-save endpoint for exercise data."""
     db = request.app.state.db
+    await require_unfinished(db, session_id)
+
     cursor = await db.execute(
         "SELECT id FROM session_exercise WHERE id = ? AND session_id = ?",
         (session_exercise_id, session_id),
@@ -429,8 +443,18 @@ async def finish_session(session_id, request: Request):
     session = await cursor.fetchone()
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
+    # Finishing again is fine, the first answer may have got lost on the way
     if session["is_finished"]:
-        raise HTTPException(status_code=400, detail="Session already finished")
+        return FinishSessionResponse(status="ok", redirect="/")
+
+    cursor = await db.execute(
+        """SELECT 1 FROM set_entry st
+           JOIN session_exercise se ON st.session_exercise_id = se.id
+           WHERE se.session_id = ? AND st.is_done = 1 LIMIT 1""",
+        (session_id,),
+    )
+    if not await cursor.fetchone():
+        raise HTTPException(status_code=400, detail="No sets done")
 
     await db.execute("UPDATE session SET is_finished = 1 WHERE id = ?", (session_id,))
     await db.commit()

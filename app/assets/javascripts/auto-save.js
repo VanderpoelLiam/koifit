@@ -44,7 +44,9 @@ export class AutoSave {
       const data = this.unsaved;
       try {
         const response = await this.send(data);
-        if (!response.ok) throw new Error(response.statusText);
+        // A finished workout can't change, so go home instead
+        if (response.status === 409) location.replace("/");
+        else if (!response.ok) throw new Error(response.statusText);
       } catch (error) {
         console.error("Saving failed:", error);
         this.setFailed(true);

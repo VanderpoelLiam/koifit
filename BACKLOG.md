@@ -4,8 +4,6 @@ Add comments under any item. Delete what you don't want.
 
 ## Bugs
 
-- [ ] **3. A finished workout can still be changed.** Swipe back after finishing and it's editable, and Finish then blames the signal.
-- [ ] **4. Finish works with nothing ticked.** It saves an empty workout and moves you on to the next day.
 - [ ] **7. "(BRA)" and "(EUR)" are cut off** on long exercise names.
 - [ ] **8. Try on your iPhone:** airplane mode during a workout, locking the phone during a rest, closing the app halfway.
 

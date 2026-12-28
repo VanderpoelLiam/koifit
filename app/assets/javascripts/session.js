@@ -306,7 +306,10 @@ class SessionManager {
         method: "POST",
         body: new FormData(form),
       });
-      if (!response.ok) throw new Error(response.statusText);
+      if (!response.ok && response.status !== 409) {
+        throw new Error(response.statusText);
+      }
+      // A finished workout redirects home
       location.reload();
       return true;
     } catch (error) {
@@ -602,6 +605,12 @@ class SessionManager {
           }
         );
 
+        if (response.status === 400) {
+          alert("Nothing is ticked yet. Tick a set, or discard the workout.");
+          finishButton.disabled = false;
+          finishButton.textContent = "Finish";
+          return;
+        }
         if (!response.ok) {
           throw new Error(`Finish failed: ${response.statusText}`);
         }
@@ -609,7 +618,7 @@ class SessionManager {
         this.restTimer.stop();
 
         const result = await response.json();
-        window.location.href = result.redirect || "/";
+        location.replace(result.redirect || "/");
       } catch (error) {
         console.error("Finish error:", error);
         alert("Couldn't finish. Nothing is lost, try again once you have signal.");
@@ -670,7 +679,7 @@ class SessionManager {
         }
 
         const result = await response.json();
-        window.location.href = result.redirect || "/";
+        location.replace(result.redirect || "/");
       } catch (error) {
         console.error("Discard error:", error);
         alert("Error discarding. Try again.");
