@@ -7,276 +7,180 @@ import { Reorder } from "./reorder.js";
 class RestTimer {
   static STORAGE_KEY = "koifit_rest_timer";
 
-  constructor() {
-    this.headerTimerDisplay = document.getElementById("header-rest-timer");
-    this.headerTimerTime = document.getElementById("header-rest-timer-time");
-    this.headerSkipButton = document.getElementById("header-rest-timer-skip");
+  constructor(sessionId) {
+    this.sessionId = sessionId;
+    this.display = document.getElementById("header-rest-timer");
+    this.time = document.getElementById("header-rest-timer-time");
     this.intervalId = null;
-    this.remainingSeconds = 0;
-    this.endTime = null;
+    this.hideId = null;
+    this.pushQueue = Promise.resolve();
 
-    if (this.headerSkipButton) {
-      this.headerSkipButton.addEventListener("click", () => this.stop());
-    }
+    navigator.serviceWorker?.ready.then((registration) => {
+      this.registration = registration;
+    });
 
-    // Request notification permission on first interaction
-    this.requestNotificationPermission();
+    document
+      .getElementById("header-rest-timer-skip")
+      ?.addEventListener("click", () => this.stop());
 
-    // Handle visibility changes (app switching on mobile)
+    // Browsers only allow sound after a tap
+    document.addEventListener("click", () => {
+      this.audioContext ??= new AudioContext();
+      this.audioContext.resume();
+    });
+
+    // Timers pause while the app is in the background
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
-        this.handleVisibilityReturn();
+      if (document.visibilityState === "visible" && this.intervalId) {
+        this.tick();
       }
     });
 
-    // Resume timer if one was active
     this.resumeFromStorage();
   }
 
-  // Request notification permission (for PWA)
-  async requestNotificationPermissionPWA() {
-    if (!("Notification" in window)) return;
-
-    if (Notification.permission === "default") {
-      const permission = await Notification.requestPermission();
-      console.log("Notification permission:", permission);
-    }
+  get stored() {
+    return JSON.parse(localStorage.getItem(RestTimer.STORAGE_KEY));
   }
 
-  // Send timer to Service Worker for background notifications
-  startServiceWorkerTimer(seconds) {
-    if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
-      navigator.serviceWorker.controller.postMessage({
-        type: "START_TIMER",
-        data: { seconds }
-      });
-      console.log("Timer sent to Service Worker");
-    }
-  }
-
-  stopServiceWorkerTimer() {
-    if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
-      navigator.serviceWorker.controller.postMessage({
-        type: "STOP_TIMER"
-      });
-    }
-  }
-
-  requestNotificationPermission() {
-    if ("Notification" in window && Notification.permission === "default") {
-      // Request on first user interaction
-      const requestOnInteraction = () => {
-        Notification.requestPermission();
-        document.removeEventListener("click", requestOnInteraction);
-      };
-      document.addEventListener("click", requestOnInteraction, { once: true });
-    }
-  }
-
-  handleVisibilityReturn() {
-    // When user returns to the page, check if timer should still be running
-    const stored = localStorage.getItem(RestTimer.STORAGE_KEY);
-    if (!stored) return;
-
-    try {
-      const { endTime } = JSON.parse(stored);
-      const remaining = Math.ceil((endTime - Date.now()) / 1000);
-
-      if (remaining <= 0) {
-        // Timer finished while away
-        this.complete();
-      } else {
-        // Update display with correct remaining time
-        this.remainingSeconds = remaining;
-        this.updateDisplay();
-      }
-    } catch (e) {
-      // Ignore errors
-    }
-  }
-
-  start(seconds) {
-    // Request notification permission on first timer start
-    this.requestNotificationPermissionPWA();
-
-    this.stop(); // Clear any existing timer
-
-    // Store the end time so we can resume after navigation
+  start(seconds, startedBy) {
     const endTime = Date.now() + seconds * 1000;
-    localStorage.setItem(RestTimer.STORAGE_KEY, JSON.stringify({ endTime }));
+    localStorage.setItem(
+      RestTimer.STORAGE_KEY,
+      JSON.stringify({ endTime, startedBy, sessionId: this.sessionId }),
+    );
+    this.schedulePush(endTime);
+    this.run();
+  }
 
-    // Also start timer in Service Worker for background notifications
-    this.startServiceWorkerTimer(seconds);
-
-    this.remainingSeconds = seconds;
-    if (this.headerTimerDisplay) {
-      this.headerTimerDisplay.hidden = false;
-    }
-    this.updateDisplay();
-
-    this.intervalId = setInterval(() => {
-      this.tick();
-    }, 1000);
+  // Unticking an older set leaves the current rest alone
+  stopIfStartedBy(startedBy) {
+    if (this.stored?.startedBy === startedBy) this.stop();
   }
 
   resumeFromStorage() {
-    const stored = localStorage.getItem(RestTimer.STORAGE_KEY);
+    const stored = this.stored;
     if (!stored) return;
-
-    try {
-      const { endTime } = JSON.parse(stored);
-      const remaining = Math.ceil((endTime - Date.now()) / 1000);
-
-      if (remaining > 0) {
-        this.remainingSeconds = remaining;
-        if (this.headerTimerDisplay) {
-          this.headerTimerDisplay.hidden = false;
-        }
-        this.updateDisplay();
-
-        this.intervalId = setInterval(() => {
-          this.tick();
-        }, 1000);
-      } else if (remaining > -3) {
-        // Timer just finished while away - show completion briefly
-        this.showComplete();
-      } else {
-        // Timer finished a while ago - clean up
-        localStorage.removeItem(RestTimer.STORAGE_KEY);
-      }
-    } catch (e) {
-      localStorage.removeItem(RestTimer.STORAGE_KEY);
+    if (stored.sessionId === this.sessionId) {
+      this.run();
+    } else {
+      this.stop();
     }
+  }
+
+  run() {
+    clearInterval(this.intervalId);
+    clearTimeout(this.hideId);
+    this.display.hidden = false;
+    this.intervalId = setInterval(() => this.tick(), 250);
+    this.tick();
   }
 
   tick() {
-    this.remainingSeconds--;
-    this.updateDisplay();
+    const stored = this.stored;
+    if (!stored) return this.hide();
 
-    if (this.remainingSeconds <= 0) {
-      this.complete();
-    }
-  }
-
-  stop() {
-    if (this.intervalId) {
-      clearInterval(this.intervalId);
-      this.intervalId = null;
-    }
-    localStorage.removeItem(RestTimer.STORAGE_KEY);
-    this.stopServiceWorkerTimer();
-    if (this.headerTimerDisplay) {
-      this.headerTimerDisplay.hidden = true;
-    }
-  }
-
-  complete() {
-    if (this.intervalId) {
-      clearInterval(this.intervalId);
-      this.intervalId = null;
-    }
-    localStorage.removeItem(RestTimer.STORAGE_KEY);
-    this.showComplete();
-  }
-
-  showComplete() {
-    if (this.headerTimerTime) {
-      this.headerTimerTime.textContent = "Done!";
-    }
-
-    // Play sound
-    this.playBeep();
-
-    // Vibrate if supported
-    if (navigator.vibrate) {
-      navigator.vibrate([200, 100, 200]);
-    }
-
-    // Show notification (works even if app is in background on some devices)
-    this.showNotification();
-
-    // Auto-hide after 3 seconds
-    setTimeout(() => this.stop(), 3000);
-  }
-
-  playBeep() {
-    if (!this.audioContext || !this.audioUnlocked) {
-      console.log("Audio not unlocked, cannot play beep");
+    const remaining = Math.ceil((stored.endTime - Date.now()) / 1000);
+    if (remaining > 0) {
+      const seconds = String(remaining % 60).padStart(2, "0");
+      this.time.textContent = `${Math.floor(remaining / 60)}:${seconds}`;
       return;
     }
 
-    try {
-      // Resume context if it got suspended
-      if (this.audioContext.state === "suspended") {
-        this.audioContext.resume();
-      }
+    clearInterval(this.intervalId);
+    this.intervalId = null;
+    localStorage.removeItem(RestTimer.STORAGE_KEY);
+    this.time.textContent = "Done!";
+    this.hideId = setTimeout(() => this.hide(), 3000);
 
-      const playTone = (startTime, frequency, duration) => {
-        const oscillator = this.audioContext.createOscillator();
-        const gainNode = this.audioContext.createGain();
-
-        oscillator.connect(gainNode);
-        gainNode.connect(this.audioContext.destination);
-
-        oscillator.frequency.value = frequency;
-        oscillator.type = "sine";
-
-        // Fade in and out to avoid clicks
-        gainNode.gain.setValueAtTime(0, startTime);
-        gainNode.gain.linearRampToValueAtTime(0.5, startTime + 0.01);
-        gainNode.gain.linearRampToValueAtTime(0, startTime + duration);
-
-        oscillator.start(startTime);
-        oscillator.stop(startTime + duration);
-      };
-
-      const now = this.audioContext.currentTime;
-      playTone(now, 880, 0.15);        // A5 - first beep
-      playTone(now + 0.2, 880, 0.15);  // A5 - second beep
-      playTone(now + 0.4, 1108, 0.25); // C#6 - higher final beep
-    } catch (e) {
-      console.log("Audio playback error:", e);
-    }
+    // Later than this, the notification already told you
+    if (remaining > -3) this.playBeep();
   }
 
-  showNotification() {
-    if ("Notification" in window && Notification.permission === "granted") {
-      try {
-        const notification = new Notification("Rest Complete", {
-          icon: "/assets/images/logo-icon.svg",
-          tag: "rest-timer", // Replaces existing notification
-          requireInteraction: false,
-          silent: false, // Allow sound
-        });
-
-        // Auto-close notification after 5 seconds
-        setTimeout(() => notification.close(), 5000);
-
-        // Focus window when notification clicked
-        notification.onclick = () => {
-          window.focus();
-          notification.close();
-        };
-      } catch (e) {
-        // Notifications not supported in this context
-      }
-    }
+  hide() {
+    clearInterval(this.intervalId);
+    clearTimeout(this.hideId);
+    this.intervalId = null;
+    this.display.hidden = true;
   }
 
-  updateDisplay() {
-    const mins = Math.floor(this.remainingSeconds / 60);
-    const secs = this.remainingSeconds % 60;
-    const timeText = `${mins}:${secs.toString().padStart(2, "0")}`;
-    if (this.headerTimerTime) {
-      this.headerTimerTime.textContent = timeText;
-    }
+  stop() {
+    localStorage.removeItem(RestTimer.STORAGE_KEY);
+    this.hide();
+    this.queuePush(() =>
+      fetch("/rest-timer", { method: "DELETE", keepalive: true }),
+    );
+  }
+
+  schedulePush(endTime) {
+    // Must run straight from the tap, or iOS won't ask for permission
+    const subscribing = this.registration?.pushManager?.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: this.display.dataset.pushKey,
+    });
+    if (!subscribing) return;
+
+    // Queued only once subscribed, so a slow subscription can't hold up a stop
+    subscribing.then(
+      (subscription) => this.sendStart(endTime, subscription),
+      (error) => console.error("Rest notification error:", error),
+    );
+  }
+
+  sendStart(endTime, subscription) {
+    this.queuePush(async () => {
+      const seconds = (endTime - Date.now()) / 1000;
+      if (this.stored?.endTime !== endTime || seconds < 0) return;
+
+      const response = await fetch("/rest-timer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seconds, subscription }),
+        keepalive: true,
+      });
+      if (!response.ok) throw new Error(response.statusText);
+    });
+  }
+
+  // One at a time, so a stop can't overtake its start
+  queuePush(send) {
+    this.pushQueue = this.pushQueue.then(send).catch((error) => {
+      console.error("Rest notification error:", error);
+    });
+  }
+
+  async playBeep() {
+    if (!this.audioContext) return;
+    await this.audioContext.resume();
+
+    const playTone = (delay, frequency, duration) => {
+      const startTime = this.audioContext.currentTime + delay;
+      const oscillator = this.audioContext.createOscillator();
+      const gainNode = this.audioContext.createGain();
+
+      oscillator.connect(gainNode);
+      gainNode.connect(this.audioContext.destination);
+      oscillator.frequency.value = frequency;
+
+      // Fade in and out to avoid clicks
+      gainNode.gain.setValueAtTime(0, startTime);
+      gainNode.gain.linearRampToValueAtTime(0.5, startTime + 0.01);
+      gainNode.gain.linearRampToValueAtTime(0, startTime + duration);
+
+      oscillator.start(startTime);
+      oscillator.stop(startTime + duration);
+    };
+
+    playTone(0, 880, 0.15);
+    playTone(0.2, 880, 0.15);
+    playTone(0.4, 1108, 0.25);
   }
 }
 
 class SessionManager {
   constructor() {
     this.sessionId = this.getSessionId();
-    this.restTimer = new RestTimer();
+    this.restTimer = new RestTimer(this.sessionId);
     this.finalSaves = [];
     this.init();
   }
@@ -392,6 +296,9 @@ class SessionManager {
       });
     });
 
+    const restId = (checkbox) =>
+      `${sessionExerciseId}-${checkbox.dataset.setNumber ?? "warmup"}`;
+
     // Setup weight/reps inputs (debounced 1s)
     const weightInputs = card.querySelectorAll(".set-weight");
     const repsInputs = card.querySelectorAll(".set-reps");
@@ -406,6 +313,7 @@ class SessionManager {
         const checkbox = input.closest(".set-row").querySelector(".set-done");
         if (!input.value && checkbox.checked) {
           checkbox.checked = false;
+          this.restTimer.stopIfStartedBy(restId(checkbox));
           autoSave.change(this.collectExerciseData(card, false));
         }
       });
@@ -429,8 +337,10 @@ class SessionManager {
     if (warmupCheckbox) {
       warmupCheckbox.addEventListener("change", () => {
         // Start rest timer when warmups are done (rest before first working set)
-        if (warmupCheckbox.checked && restSeconds > 0) {
-          this.restTimer.start(restSeconds);
+        if (!warmupCheckbox.checked) {
+          this.restTimer.stopIfStartedBy(restId(warmupCheckbox));
+        } else if (restSeconds > 0) {
+          this.restTimer.start(restSeconds, restId(warmupCheckbox));
         }
       });
     }
@@ -454,6 +364,10 @@ class SessionManager {
         const data = this.collectExerciseData(card, false);
         autoSave.change(data);
 
+        if (!checkbox.checked) {
+          this.restTimer.stopIfStartedBy(restId(checkbox));
+        }
+
         // Start rest timer when checking a set as done
         if (checkbox.checked && restSeconds > 0) {
           const setNumber = parseInt(checkbox.dataset.setNumber);
@@ -464,7 +378,7 @@ class SessionManager {
             return;
           }
 
-          this.restTimer.start(restSeconds);
+          this.restTimer.start(restSeconds, restId(checkbox));
         }
       });
     });

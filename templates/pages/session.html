@@ -12,7 +12,7 @@
             <h1 class="page-header__title page-header__title--large">{{ day.label }}</h1>
         </div>
         <button type="button" class="page-header__reorder" id="reorder" data-day-id="{{ day.id }}">Reorder</button>
-        <div class="page-header__rest-timer" id="header-rest-timer" hidden>
+        <div class="page-header__rest-timer" id="header-rest-timer" data-push-key="{{ push_key }}" hidden>
             <span class="page-header__rest-timer-time" id="header-rest-timer-time">0:00</span>
             <button type="button" class="page-header__rest-timer-skip" id="header-rest-timer-skip" aria-label="Skip timer">
                 {{ cancel_icon() }}
@@ -212,5 +212,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="/assets/javascripts/session.js"></script>
+<script type="module" src="/assets/javascripts/session.js?v=2"></script>
 {% endblock %}

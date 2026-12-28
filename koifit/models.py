@@ -2,7 +2,7 @@
 Pydantic models for request/response validation
 """
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class SetEntryInput(BaseModel):
@@ -33,6 +33,20 @@ class SaveOrderRequest(BaseModel):
     """Request body for reordering a day's exercises."""
 
     slot_ids: list[int]
+
+
+class PushSubscription(BaseModel):
+    """Where to push, as given by the browser."""
+
+    endpoint: str
+    keys: dict[str, str]
+
+
+class StartRestRequest(BaseModel):
+    """Request body for starting a rest."""
+
+    seconds: float = Field(ge=0, le=3600)
+    subscription: PushSubscription
 
 
 class SaveExerciseResponse(BaseModel):

@@ -5,3 +5,4 @@ __pycache__/
 
 # Local database
 db.sqlite*
+vapid.pem
