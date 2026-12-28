@@ -77,6 +77,13 @@
       silenceAlerts();
       document.addEventListener("visibilitychange", silenceAlerts);
 
+      // iOS swipes back to the page as it was left, so refresh it if there is signal
+      window.addEventListener("pageshow", async (event) => {
+        if (!event.persisted) return;
+        const response = await fetch(location.href).catch(() => null);
+        if (response?.ok) location.reload();
+      });
+
       // PWA Install prompt for iOS
       (function() {
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);

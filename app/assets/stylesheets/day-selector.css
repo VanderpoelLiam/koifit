@@ -83,6 +83,11 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  .page-header > .metronome {
+    margin-block: -0.5rem;
+    margin-inline-start: auto;
+  }
+
   .metronome[aria-pressed="true"] {
     color: var(--color-accent);
   }

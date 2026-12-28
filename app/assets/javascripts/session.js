@@ -678,8 +678,7 @@ class SessionManager {
           throw new Error(`Discard failed: ${response.statusText}`);
         }
 
-        const result = await response.json();
-        location.replace(result.redirect || "/");
+        location.replace("/");
       } catch (error) {
         console.error("Discard error:", error);
         alert("Error discarding. Try again.");
@@ -689,13 +688,6 @@ class SessionManager {
     });
   }
 }
-
-// iOS swipes back to the page as it was left, so refresh it if there is signal
-window.addEventListener("pageshow", async (event) => {
-  if (!event.persisted) return;
-  const response = await fetch(location.href).catch(() => null);
-  if (response?.ok) location.reload();
-});
 
 // Initialize when DOM is ready
 if (document.readyState === "loading") {

@@ -42,8 +42,8 @@ async def require_unfinished(db, session_id):
 
 
 @router.post("/sessions/start/{day_id}")
-async def start_session(day_id: int, request: Request, discard: bool = False):
-    """Create a new session, asking before discarding an unfinished one."""
+async def start_session(day_id: int, request: Request):
+    """Create a new session, asking first if another is unfinished."""
     db = request.app.state.db
 
     cursor = await db.execute("SELECT id FROM day WHERE id = ?", (day_id,))
@@ -51,12 +51,8 @@ async def start_session(day_id: int, request: Request, discard: bool = False):
         raise HTTPException(status_code=404, detail="Day not found")
 
     cursor = await db.execute("SELECT id FROM session WHERE is_finished = 0")
-    unfinished_sessions = await cursor.fetchall()
-    if unfinished_sessions and not discard:
+    if await cursor.fetchone():
         return RedirectResponse(url=f"/days?start={day_id}", status_code=303)
-
-    for unfinished in unfinished_sessions:
-        await delete_session(db, unfinished["id"])
 
     today = date.today().isoformat()
     cursor = await db.execute(
@@ -462,19 +458,14 @@ async def finish_session(session_id, request: Request):
     return FinishSessionResponse(status="ok", redirect="/")
 
 
-@router.post("/sessions/{session_id}/discard", response_model=FinishSessionResponse)
+@router.post("/sessions/{session_id}/discard")
 async def discard_session(session_id, request: Request):
     """Discard (delete) an unfinished session."""
     db = request.app.state.db
     cursor = await db.execute(
-        "SELECT id, is_finished FROM session WHERE id = ?", (session_id,)
+        "SELECT 1 FROM session WHERE id = ? AND is_finished = 0", (session_id,)
     )
-    session = await cursor.fetchone()
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
-    if session["is_finished"]:
-        raise HTTPException(status_code=400, detail="Cannot discard finished session")
+    if await cursor.fetchone():
+        await delete_session(db, session_id)
 
-    await delete_session(db, session_id)
-
-    return FinishSessionResponse(status="ok", redirect="/")
+    return RedirectResponse(url="/", status_code=303)

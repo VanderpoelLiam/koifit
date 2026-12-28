@@ -1,5 +1,6 @@
 {% extends "layouts/application.html" %}
 {% from "components/logo.html" import logo %}
+{% from "components/metronome.html" import metronome %}
 
 {% block title %}KoiFit - Select Day{% endblock %}
 
@@ -8,6 +9,7 @@
     <header class="page-header">
         {{ logo((days | selectattr("id", "equalto", next_day_id) | first).label) }}
         <h1 class="page-header__title">Select Workout Day</h1>
+        {{ metronome() }}
     </header>
     <div class="day-selector">
         <div class="day-list">
@@ -30,8 +32,12 @@
     </div>
     <form class="modal__actions" method="post">
         <button class="modal__btn modal__btn--confirm" formmethod="get" formaction="/sessions/{{ unfinished.id }}" autofocus>Resume</button>
-        <button class="modal__btn modal__btn--danger" formaction="/sessions/start/{{ start_day.id }}?discard=true">Discard</button>
+        <button class="modal__btn modal__btn--danger" formaction="/sessions/{{ unfinished.id }}/discard">Discard</button>
     </form>
 </div>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="/assets/javascripts/metronome.js"></script>
 {% endblock %}
