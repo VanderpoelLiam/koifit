@@ -1,6 +1,7 @@
 {% extends "layouts/application.html" %}
 {% from "components/cancel_icon.html" import cancel_icon %}
 {% from "components/logo.html" import logo %}
+{% from "components/metronome.html" import metronome %}
 
 {% block title %}KoiFit - Home{% endblock %}
 
@@ -21,7 +22,10 @@
     <div class="container">
         {% if has_unfinished_session %}
         <div class="stack stack-lg">
-            <p class="text-quiet">You have an unfinished {{ day_label }} session.</p>
+            <div class="home-intro">
+                <p class="text-quiet">You have an unfinished {{ day_label }} session.</p>
+                {{ metronome() }}
+            </div>
             <a href="/sessions/{{ session_id }}" class="btn btn--primary btn--full-width">
                 Resume {{ day_label }}
             </a>
@@ -31,7 +35,10 @@
         </div>
         {% else %}
         <div class="stack stack-lg">
-            <p class="text-quiet">Select a workout day to begin.</p>
+            <div class="home-intro">
+                <p class="text-quiet">Select a workout day to begin.</p>
+                {{ metronome() }}
+            </div>
             <div class="day-list">
                 {% for day in days %}
                 <form action="/sessions/start/{{ day.id }}" method="post">
@@ -45,4 +52,8 @@
         {% endif %}
     </div>
 </main>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="/assets/javascripts/metronome.js"></script>
 {% endblock %}
