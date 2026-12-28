@@ -1,13 +1,12 @@
 {% extends "layouts/application.html" %}
+{% from "components/logo.html" import logo %}
 
 {% block title %}KoiFit - Select Day{% endblock %}
 
 {% block content %}
 <main class="app-main">
     <header class="page-header">
-        <a href="/" class="page-header__logo" aria-label="KoiFit Home">
-            <img src="/assets/images/logo-icon.svg" alt="KoiFit" width="32" height="32">
-        </a>
+        {{ logo((days | selectattr("id", "equalto", next_day_id) | first).label) }}
         <h1 class="page-header__title">Select Workout Day</h1>
     </header>
     <div class="day-selector">

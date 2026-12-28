@@ -1,14 +1,13 @@
 {% extends "layouts/application.html" %}
 {% from "components/cancel_icon.html" import cancel_icon %}
+{% from "components/logo.html" import logo %}
 
 {% block title %}KoiFit - {{ day.label }}{% endblock %}
 
 {% block content %}
 <main class="app-main">
     <header class="page-header">
-        <a href="/" class="page-header__logo" aria-label="KoiFit Home">
-            <img src="/assets/images/logo-icon.svg" alt="KoiFit" width="32" height="32">
-        </a>
+        {{ logo(day.label) }}
         <div class="page-header__title-wrapper">
             <h1 class="page-header__title page-header__title--large">{{ day.label }}</h1>
         </div>

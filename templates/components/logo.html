@@ -1,0 +1,5 @@
+{% macro logo(day_label) %}
+<a href="/" class="page-header__logo" aria-label="KoiFit Home">
+    <img src="/assets/images/{% if day_label and day_label.startswith("Lower") %}logo-lower{% else %}logo-icon{% endif %}.svg" alt="KoiFit">
+</a>
+{% endmacro %}

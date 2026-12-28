@@ -28,8 +28,9 @@
 
   .page-header__logo img {
     display: block;
-    width: 32px;
-    height: 32px;
+    width: calc(128px / 3); /* 4 screen pixels per art pixel on iPhone */
+    height: calc(128px / 3);
+    margin-block: calc(-16px / 3); /* Keeps the header height */
   }
 
   .page-header__title-wrapper {
