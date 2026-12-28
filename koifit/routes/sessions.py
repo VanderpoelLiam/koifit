@@ -212,7 +212,9 @@ async def session_page(session_id, request: Request):
             day=dict(day),
             session_exercises=session_exercises,
             push_key=request.app.state.rest_push.public_key,
-        )
+        ),
+        # Swiping back must not show an outdated copy
+        headers={"Cache-Control": "no-store"},
     )
 
 

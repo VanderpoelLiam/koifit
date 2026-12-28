@@ -182,10 +182,32 @@ class RestTimer {
   }
 }
 
+/**
+ * Remembers warmup ticks on the phone for the current workout
+ */
+class Warmups {
+  static STORAGE_KEY = "koifit_warmups";
+
+  constructor(sessionId) {
+    this.sessionId = sessionId;
+    const stored = JSON.parse(localStorage.getItem(Warmups.STORAGE_KEY));
+    this.done = new Set(stored?.sessionId === sessionId ? stored.done : []);
+  }
+
+  set(sessionExerciseId, isDone) {
+    this.done[isDone ? "add" : "delete"](sessionExerciseId);
+    localStorage.setItem(
+      Warmups.STORAGE_KEY,
+      JSON.stringify({ sessionId: this.sessionId, done: [...this.done] }),
+    );
+  }
+}
+
 class SessionManager {
   constructor() {
     this.sessionId = this.getSessionId();
     this.restTimer = new RestTimer(this.sessionId);
+    this.warmups = new Warmups(this.sessionId);
     this.finalSaves = [];
     this.init();
   }
@@ -269,21 +291,29 @@ class SessionManager {
       .forEach((select) => {
         const current = select.value;
         select.addEventListener("change", async () => {
-          if (await this.savedBeforeReload()) {
-            select.form.submit();
-          } else {
+          if (!(await this.submitAndReload(select.form))) {
             select.value = current;
           }
         });
       });
   }
 
-  async savedBeforeReload() {
-    const saved = await AutoSave.saveAll();
-    if (!saved) {
+  // Reloads in place, so swiping back can't reach an outdated workout
+  async submitAndReload(form) {
+    try {
+      if (!(await AutoSave.saveAll())) throw new Error("Saving failed");
+      const response = await fetch(form.getAttribute("action"), {
+        method: "POST",
+        body: new FormData(form),
+      });
+      if (!response.ok) throw new Error(response.statusText);
+      location.reload();
+      return true;
+    } catch (error) {
+      console.error("Change failed:", error);
       alert("No connection, so this can't be changed yet. Try again.");
+      return false;
     }
-    return saved;
   }
 
   setupExerciseCard(card, sessionExerciseId) {
@@ -297,7 +327,7 @@ class SessionManager {
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         autoSave.change(this.collectExerciseData(card, false));
-        if (await this.savedBeforeReload()) form.submit();
+        this.submitAndReload(form);
       });
     });
 
@@ -340,7 +370,10 @@ class SessionManager {
     // Setup warmup checkbox (start timer after warmups)
     const warmupCheckbox = card.querySelector(".warmup-done");
     if (warmupCheckbox) {
+      warmupCheckbox.checked = this.warmups.done.has(sessionExerciseId);
       warmupCheckbox.addEventListener("change", () => {
+        this.warmups.set(sessionExerciseId, warmupCheckbox.checked);
+
         // Start rest timer when warmups are done (rest before first working set)
         if (!warmupCheckbox.checked) {
           this.restTimer.stopIfStartedBy(restId(warmupCheckbox));
@@ -647,6 +680,13 @@ class SessionManager {
     });
   }
 }
+
+// iOS swipes back to the page as it was left, so refresh it if there is signal
+window.addEventListener("pageshow", async (event) => {
+  if (!event.persisted) return;
+  const response = await fetch(location.href).catch(() => null);
+  if (response?.ok) location.reload();
+});
 
 // Initialize when DOM is ready
 if (document.readyState === "loading") {

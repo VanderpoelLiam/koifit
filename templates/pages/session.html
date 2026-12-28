@@ -31,7 +31,7 @@
                 <h2 class="exercise-card__title{% if se.is_swapped %} exercise-card__title--swapped{% endif %}">
                     <form class="exercise-card__swap-form" action="/sessions/{{ session.id }}/exercises/{{ se.id }}/swap" method="post">
                         <label class="sr-only" for="swap-{{ se.id }}">Exercise for today</label>
-                        <select class="exercise-card__title-select" id="swap-{{ se.id }}" name="exercise_id">
+                        <select class="exercise-card__title-select" autocomplete="off" id="swap-{{ se.id }}" name="exercise_id">
                             {% for exercise in se.swap_options %}
                             <option value="{{ exercise.id }}" {% if exercise.id == se.exercise_id %}selected{% endif %}>{{ exercise.name }}</option>
                             {% endfor %}
@@ -56,7 +56,7 @@
             <div class="exercise-card__warmup">
                 <label class="checkbox-label">
                     <span>{{ se.slot.warmup_sets|warmup_sets }}</span>
-                    <input type="checkbox" class="checkbox warmup-done" id="warmup-{{ se.id }}" />
+                    <input type="checkbox" class="checkbox warmup-done" autocomplete="off" id="warmup-{{ se.id }}" />
                 </label>
             </div>
             {% endif %}
@@ -96,6 +96,7 @@
                                 <input
                                     type="number"
                                     class="input set-weight"
+                                    autocomplete="off"
                                     data-set-number="{{ set_num }}"
                                     value="{{ row.weight }}"
                                     step="0.25"
@@ -106,6 +107,7 @@
                                 <input
                                     type="number"
                                     class="input set-reps"
+                                    autocomplete="off"
                                     data-set-number="{{ set_num }}"
                                     value="{{ row.reps }}"
                                     min="1"
@@ -116,6 +118,7 @@
                                 <input
                                     type="checkbox"
                                     class="checkbox set-done"
+                                    autocomplete="off"
                                     data-set-number="{{ set_num }}"
                                     {% if existing_set and existing_set.is_done %}checked{% endif %}
                                 />
@@ -150,6 +153,7 @@
                     <input
                         type="checkbox"
                         class="checkbox dropset-done"
+                        autocomplete="off"
                         id="dropset-{{ se.id }}"
                         {% if se.dropset_done %}checked{% endif %}
                     />
@@ -162,6 +166,7 @@
                 <label for="notes-{{ se.id }}" class="sr-only">Notes for next time</label>
                 <textarea
                     class="textarea exercise-notes"
+                    autocomplete="off"
                     id="notes-{{ se.id }}"
                     placeholder="Notes for next time..."
                     rows="3"
