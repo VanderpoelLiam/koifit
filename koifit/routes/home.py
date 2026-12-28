@@ -41,12 +41,19 @@ async def get_next_day_id(db):
 
 
 async def get_unfinished_session(db):
-    """The workout in progress, with its day's label, or None."""
+    """The workout in progress with something logged, or None."""
     cursor = await db.execute(
         """SELECT s.id, d.label
            FROM session s
            JOIN day d ON s.day_id = d.id
-           WHERE s.is_finished = 0
+           WHERE s.is_finished = 0 AND EXISTS (
+               SELECT 1 FROM session_exercise se
+               LEFT JOIN set_entry st ON st.session_exercise_id = se.id
+               WHERE se.session_id = s.id
+                     AND (st.weight_kg > 0 OR st.reps > 0 OR st.is_done = 1
+                          OR se.next_time_note != '' OR se.effort_tag != ''
+                          OR se.dropset_done = 1)
+           )
            LIMIT 1"""
     )
     return await cursor.fetchone()

@@ -7,6 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from koifit.routes.home import get_unfinished_session
 from koifit.templates import TITLE_QUALIFIER, templates, title_qualifier
 from koifit.models import (
     FinishSessionResponse,
@@ -43,16 +44,19 @@ async def require_unfinished(db, session_id):
 
 @router.post("/sessions/start/{day_id}")
 async def start_session(day_id: int, request: Request):
-    """Create a new session, asking first if another is unfinished."""
+    """Create a new session, asking first if another has something logged."""
     db = request.app.state.db
 
     cursor = await db.execute("SELECT id FROM day WHERE id = ?", (day_id,))
     if not await cursor.fetchone():
         raise HTTPException(status_code=404, detail="Day not found")
 
-    cursor = await db.execute("SELECT id FROM session WHERE is_finished = 0")
-    if await cursor.fetchone():
+    if await get_unfinished_session(db):
         return RedirectResponse(url=f"/days?start={day_id}", status_code=303)
+
+    cursor = await db.execute("SELECT id FROM session WHERE is_finished = 0")
+    for empty in await cursor.fetchall():
+        await delete_session(db, empty["id"])
 
     today = date.today().isoformat()
     cursor = await db.execute(
