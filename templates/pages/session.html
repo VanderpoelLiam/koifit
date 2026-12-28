@@ -31,6 +31,7 @@
                 <h2 class="exercise-card__title{% if se.is_swapped %} exercise-card__title--swapped{% endif %}">
                     <form class="exercise-card__swap-form" action="/sessions/{{ session.id }}/exercises/{{ se.id }}/swap" method="post">
                         <label class="sr-only" for="swap-{{ se.id }}">Exercise for today</label>
+                        <span class="exercise-card__title-name" aria-hidden="true">{{ se.exercise_name }}</span>
                         <select class="exercise-card__title-select" autocomplete="off" id="swap-{{ se.id }}" name="exercise_id">
                             {% for exercise in se.swap_options %}
                             <option value="{{ exercise.id }}" {% if exercise.id == se.exercise_id %}selected{% endif %}>{{ exercise.name }}</option>

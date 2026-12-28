@@ -4,7 +4,6 @@ Add comments under any item. Delete what you don't want.
 
 ## Bugs
 
-- [ ] **7. "(BRA)" and "(EUR)" are cut off** on long exercise names.
 - [ ] **8. Try on your iPhone:** airplane mode during a workout, locking the phone during a rest, closing the app halfway.
 
 ## Bigger, later
