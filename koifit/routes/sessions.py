@@ -97,7 +97,8 @@ async def session_page(session_id, request: Request):
     session_exercises = []
     for slot in slots:
         cursor = await db.execute(
-            "SELECT id FROM session_exercise WHERE session_id = ? AND slot_id = ?",
+            """SELECT id FROM session_exercise WHERE session_id = ? AND slot_id = ?
+               ORDER BY id LIMIT 1""",
             (session_id, slot["id"]),
         )
         se = await cursor.fetchone()
@@ -218,21 +219,77 @@ async def session_page(session_id, request: Request):
     )
 
 
+async def swap_logged(db, current, exercise_id):
+    """Put aside what is logged for the current exercise, then load the new one's."""
+    # Empty sets would hide the new exercise's last weights
+    await db.execute(
+        """DELETE FROM set_entry
+           WHERE session_exercise_id = ? AND weight_kg = 0 AND reps = 0""",
+        (current["id"],),
+    )
+    cursor = await db.execute(
+        """SELECT id FROM session_exercise
+           WHERE session_id = (SELECT session_id FROM session_exercise WHERE id = ?)
+                 AND slot_id = ? AND exercise_id = ?""",
+        (current["id"], current["slot_id"], exercise_id),
+    )
+    earlier = await cursor.fetchone()
+
+    cursor = await db.execute(
+        """INSERT INTO session_exercise
+           (session_id, slot_id, exercise_id, effort_tag, next_time_note,
+            dropset_done, working_sets_count)
+           SELECT session_id, slot_id, exercise_id, effort_tag, next_time_note,
+                  dropset_done, working_sets_count
+           FROM session_exercise WHERE id = ?""",
+        (current["id"],),
+    )
+    move_sets = (
+        "UPDATE set_entry SET session_exercise_id = ? WHERE session_exercise_id = ?"
+    )
+    await db.execute(move_sets, (cursor.lastrowid, current["id"]))
+
+    if earlier:
+        await db.execute(
+            """UPDATE session_exercise
+               SET (exercise_id, effort_tag, next_time_note, dropset_done,
+                    working_sets_count) =
+                   (SELECT exercise_id, effort_tag, next_time_note, dropset_done,
+                           working_sets_count
+                    FROM session_exercise WHERE id = ?)
+               WHERE id = ?""",
+            (earlier["id"], current["id"]),
+        )
+        await db.execute(move_sets, (current["id"], earlier["id"]))
+        await db.execute("DELETE FROM session_exercise WHERE id = ?", (earlier["id"],))
+    else:
+        await db.execute(
+            """UPDATE session_exercise
+               SET exercise_id = ?, effort_tag = NULL, next_time_note = NULL,
+                   dropset_done = 0
+               WHERE id = ?""",
+            (exercise_id, current["id"]),
+        )
+
+
 @router.post("/sessions/{session_id}/exercises/{session_exercise_id}/swap")
 async def swap_exercise(session_id, session_exercise_id, request: Request):
     """
     Swap the exercise for this session only.
 
-    Updates session_exercise.exercise_id, leaving slot.preferred_exercise_id
-    alone, so the program is unchanged next time.
+    The page shows a slot's first session_exercise. What is logged on it moves
+    to a row of its own, so it stays with the old exercise and comes back when
+    swapping back. The program is unchanged next time.
     """
     db = request.app.state.db
 
     cursor = await db.execute(
-        "SELECT id FROM session_exercise WHERE id = ? AND session_id = ?",
+        """SELECT id, slot_id, exercise_id FROM session_exercise
+           WHERE id = ? AND session_id = ?""",
         (session_exercise_id, session_id),
     )
-    if not await cursor.fetchone():
+    current = await cursor.fetchone()
+    if not current:
         raise HTTPException(status_code=404, detail="Session exercise not found")
 
     form = await request.form()
@@ -247,17 +304,9 @@ async def swap_exercise(session_id, session_exercise_id, request: Request):
     if not await cursor.fetchone():
         raise HTTPException(status_code=400, detail="Unknown exercise")
 
-    await db.execute(
-        "UPDATE session_exercise SET exercise_id = ? WHERE id = ?",
-        (exercise_id, session_exercise_id),
-    )
-    # Empty sets would hide the new exercise's last weights
-    await db.execute(
-        """DELETE FROM set_entry
-           WHERE session_exercise_id = ? AND weight_kg = 0 AND reps = 0""",
-        (session_exercise_id,),
-    )
-    await db.commit()
+    if exercise_id != current["exercise_id"]:
+        await swap_logged(db, current, exercise_id)
+        await db.commit()
 
     return RedirectResponse(url=f"/sessions/{session_id}", status_code=303)
 

@@ -4,7 +4,6 @@ Add comments under any item. Delete what you don't want.
 
 ## Bugs
 
-- [ ] **2. Swapping after logging moves your sets.** 100 kg squats, their note and weight change end up in the leg press history.
 - [ ] **3. A finished workout can still be changed.** Swipe back after finishing and it's editable, and Finish then blames the signal.
 - [ ] **4. Finish works with nothing ticked.** It saves an empty workout and moves you on to the next day.
 - [ ] **7. "(BRA)" and "(EUR)" are cut off** on long exercise names.
