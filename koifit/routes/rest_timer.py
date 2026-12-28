@@ -19,3 +19,9 @@ async def start_rest(data: StartRestRequest, request: Request):
 async def stop_rest(request: Request):
     """Cancel the push."""
     request.app.state.rest_push.stop()
+
+
+@router.delete("/rest-timer/alerts", status_code=204)
+async def silence_alerts(request: Request):
+    """Stop repeating the alert once KoiFit is open."""
+    request.app.state.rest_push.silence()

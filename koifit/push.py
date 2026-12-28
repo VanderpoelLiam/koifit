@@ -14,10 +14,12 @@ from pywebpush import webpush_async
 logger = logging.getLogger("uvicorn.error")
 
 TOKEN_SECONDS = 12 * 60 * 60
+ALERTS = 6
+ALERT_INTERVAL = 5
 
 
 class RestPush:
-    """Sends one push when the current rest ends."""
+    """Repeats a push when the current rest ends, until silenced."""
 
     def __init__(self, key_path):
         # Creates the key on first run
@@ -30,41 +32,46 @@ class RestPush:
         )
         self.tokens = {}
         self.task = None
+        self.alerting = False
 
     def start(self, seconds, subscription):
         """Schedule the push, replacing the previous rest."""
         self.stop()
-        self.task = asyncio.create_task(self._send_after(seconds, subscription))
+        self.task = asyncio.create_task(self._alert_after(seconds, subscription))
 
     def stop(self):
-        """Cancel the scheduled push, if any."""
+        """Cancel the rest and its alerts, if any."""
+        self.alerting = False
         if self.task:
             self.task.cancel()
             self.task = None
 
-    async def _send_after(self, seconds, subscription):
+    def silence(self):
+        """Stop repeating, but leave a rest that is still running alone."""
+        if self.alerting:
+            self.stop()
+
+    async def _alert_after(self, seconds, subscription):
         await asyncio.sleep(seconds)
-        # Push services can briefly refuse a brand-new subscription
-        for retry_delay in (1, 3, None):
+        self.alerting = True
+        for alert in range(ALERTS):
+            if alert:
+                await asyncio.sleep(ALERT_INTERVAL)
+            # Late repeats expire, so they don't pile up on an offline phone
+            ttl = ALERT_INTERVAL if alert else 60
             try:
-                await self._send(subscription)
-                return
+                await webpush_async(
+                    subscription,
+                    data="rest-complete",
+                    headers={
+                        **self._auth_headers(subscription["endpoint"]),
+                        "Urgency": "high",
+                    },
+                    ttl=ttl,
+                    timeout=10,
+                )
             except Exception as error:
                 logger.error("Rest push failed: %s", error)
-            if retry_delay:
-                await asyncio.sleep(retry_delay)
-
-    async def _send(self, subscription):
-        await webpush_async(
-            subscription,
-            data="rest-complete",
-            headers={
-                **self._auth_headers(subscription["endpoint"]),
-                "Urgency": "high",
-            },
-            ttl=60,
-            timeout=10,
-        )
 
     def _auth_headers(self, endpoint):
         # Apple rejects tokens refreshed more than once an hour

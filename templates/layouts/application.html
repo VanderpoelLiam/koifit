@@ -68,6 +68,15 @@
         });
       }
 
+      // Opening KoiFit stops a repeating rest alert
+      const silenceAlerts = () => {
+        if (document.visibilityState === "visible") {
+          fetch("/rest-timer/alerts", { method: "DELETE" }).catch(() => {});
+        }
+      };
+      silenceAlerts();
+      document.addEventListener("visibilitychange", silenceAlerts);
+
       // PWA Install prompt for iOS
       (function() {
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);

@@ -95,6 +95,7 @@ class RestTimer {
 
     // Later than this, the notification already told you
     if (remaining > -3) this.playBeep();
+    if (document.visibilityState === "visible") this.cancelPush();
   }
 
   hide() {
@@ -107,6 +108,10 @@ class RestTimer {
   stop() {
     localStorage.removeItem(RestTimer.STORAGE_KEY);
     this.hide();
+    this.cancelPush();
+  }
+
+  cancelPush() {
     this.queuePush(() =>
       fetch("/rest-timer", { method: "DELETE", keepalive: true }),
     );
