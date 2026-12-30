@@ -53,8 +53,7 @@ INSERT INTO slot (day_id, ordinal, title, preferred_exercise_id, warmup_sets, wo
 (1, 2, 'Barbell Bench Press (Back off)', 19, '0', 1, '8-10', '9-10', 3.0, 0),
 (1, 3, 'Seated DB Shoulder Press', 2, '1', 2, '10-12', '9-10', 2.0, 0),
 (1, 4, 'Lat Pulldown', 3, '2', 2, '10-12', '9-10', 2.0, 0),
-(1, 5, 'Roman Chair', 22, '0', 2, '10-12', '9-10', 1.0, 0),
-(1, 6, 'Dumbbell Row', 32, '1', 2, '10-12', '9-10', 2.0, 0);
+(1, 5, 'Roman Chair', 22, '0', 2, '10-12', '9-10', 1.0, 0);
 
 -- Day 2: Lower 1 - Slots
 INSERT INTO slot (day_id, ordinal, title, preferred_exercise_id, warmup_sets, working_sets_count, rep_target, rpe_range, rest_minutes, has_dropset) VALUES
