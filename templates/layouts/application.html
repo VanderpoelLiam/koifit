@@ -68,15 +68,6 @@
         });
       }
 
-      // Opening KoiFit stops a repeating rest alert
-      const silenceAlerts = () => {
-        if (document.visibilityState === "visible") {
-          fetch("/rest-timer/alerts", { method: "DELETE" }).catch(() => {});
-        }
-      };
-      silenceAlerts();
-      document.addEventListener("visibilitychange", silenceAlerts);
-
       // iOS swipes back to the page as it was left, so refresh it if there is signal
       window.addEventListener("pageshow", async (event) => {
         if (!event.persisted) return;

@@ -6,6 +6,8 @@ import { Reorder } from "./reorder.js";
 
 class RestTimer {
   static STORAGE_KEY = "koifit_rest_timer";
+  // The server sends the push early, so an open app cancels it before that
+  static CANCEL_SECONDS = 3;
 
   constructor(sessionId) {
     this.sessionId = sessionId;
@@ -14,6 +16,8 @@ class RestTimer {
     this.intervalId = null;
     this.hideId = null;
     this.pushQueue = Promise.resolve();
+    this.subscription = null;
+    this.pushCancelled = false;
 
     navigator.serviceWorker?.ready.then((registration) => {
       this.registration = registration;
@@ -33,6 +37,10 @@ class RestTimer {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible" && this.intervalId) {
         this.tick();
+      } else if (this.pushCancelled && this.stored) {
+        // Left in the last seconds, so the push is needed after all
+        this.pushCancelled = false;
+        this.sendStart(this.stored.endTime, this.subscription);
       }
     });
 
@@ -72,6 +80,7 @@ class RestTimer {
     clearInterval(this.intervalId);
     clearTimeout(this.hideId);
     this.display.hidden = false;
+    this.pushCancelled = false;
     this.intervalId = setInterval(() => this.tick(), 250);
     this.tick();
   }
@@ -81,7 +90,17 @@ class RestTimer {
     if (!stored) return this.hide();
 
     const remaining = Math.ceil((stored.endTime - Date.now()) / 1000);
+    const visible = document.visibilityState === "visible";
     if (remaining > 0) {
+      if (
+        visible &&
+        remaining <= RestTimer.CANCEL_SECONDS &&
+        this.subscription &&
+        !this.pushCancelled
+      ) {
+        this.pushCancelled = true;
+        this.cancelPush();
+      }
       const seconds = String(remaining % 60).padStart(2, "0");
       this.time.textContent = `${Math.floor(remaining / 60)}:${seconds}`;
       return;
@@ -93,9 +112,10 @@ class RestTimer {
     this.time.textContent = "Done!";
     this.hideId = setTimeout(() => this.hide(), 3000);
 
-    // Later than this, the notification already told you
-    if (remaining > -3) this.playBeep();
-    if (document.visibilityState === "visible") this.cancelPush();
+    if (visible) {
+      this.playBeep(stored.endTime);
+      this.cancelPush();
+    }
   }
 
   hide() {
@@ -127,7 +147,10 @@ class RestTimer {
 
     // Queued only once subscribed, so a slow subscription can't hold up a stop
     subscribing.then(
-      (subscription) => this.sendStart(endTime, subscription),
+      (subscription) => {
+        this.subscription = subscription;
+        this.sendStart(endTime, subscription);
+      },
       (error) => console.error("Rest notification error:", error),
     );
   }
@@ -154,9 +177,12 @@ class RestTimer {
     });
   }
 
-  async playBeep() {
+  async playBeep(endTime) {
     if (!this.audioContext) return;
+    // iOS can hold this until the next tap
     await this.audioContext.resume();
+    // Any later, the notification already told you
+    if (Date.now() - endTime > 1000) return;
 
     const playTone = (delay, frequency, duration) => {
       const startTime = this.audioContext.currentTime + delay;
